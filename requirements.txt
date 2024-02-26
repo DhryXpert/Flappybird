@@ -1,0 +1,2 @@
+# pygame-ce provides the 'pygame' module with modern Python support (3.8-3.14+)
+pygame-ce>=2.4.0
