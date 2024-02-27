@@ -1,9 +1,11 @@
-import pygame
+"""Flappy Bird arcade game."""
+
+import math
 import random
 import sys
-import os
-import math
+
 import numpy as np
+import pygame
 
 # Initialize Pygame
 pygame.init()
@@ -19,6 +21,7 @@ PIPE_SPEED = 4
 PIPE_GAP = 180
 PIPE_FREQUENCY = 120  # frames between pipes
 BIRD_SIZE = 25
+HIGH_SCORE_FILE = "high_score.txt"
 
 # Colors
 WHITE = (255, 255, 255)
@@ -36,6 +39,8 @@ GAME_OVER = 2
 PAUSED = 3
 
 class Bird:
+    """Player-controlled bird with gravity, flapping, and rotation."""
+
     def __init__(self, x, y):
         self.x = x
         self.y = y
@@ -84,6 +89,8 @@ class Bird:
         screen.blit(rotated_surface, (self.x - rotated_surface.get_width()//2 + BIRD_SIZE//2, self.y - rotated_surface.get_height()//2 + BIRD_SIZE//2))
 
 class Pipe:
+    """Obstacle pair consisting of top and bottom pipe segments."""
+
     def __init__(self, x, height):
         self.x = x
         self.height = height
@@ -111,6 +118,8 @@ class Pipe:
         return self.x + 60 < 0
 
 class Game:
+    """Main game state controller and Pygame render loop."""
+
     def __init__(self):
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
         pygame.display.set_caption("Flappy Bird - College Project")
@@ -158,16 +167,16 @@ class Game:
         
     def load_high_score(self):
         try:
-            with open("high_score.txt", "r") as f:
+            with open(HIGH_SCORE_FILE, "r") as f:
                 return int(f.read())
-        except:
+        except (OSError, ValueError):
             return 0
             
     def save_high_score(self):
         try:
-            with open("high_score.txt", "w") as f:
+            with open(HIGH_SCORE_FILE, "w") as f:
                 f.write(str(self.high_score))
-        except:
+        except OSError:
             pass
             
     def create_pipe(self):
