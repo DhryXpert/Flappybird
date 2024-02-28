@@ -1,15 +1,19 @@
 """Flappy Bird arcade game."""
 
+import array
 import math
 import random
 import sys
 
-import numpy as np
 import pygame
 
 # Initialize Pygame
 pygame.init()
-pygame.mixer.init()
+try:
+    pygame.mixer.init(frequency=22050, size=-16, channels=2)
+    MIXER_AVAILABLE = True
+except pygame.error:
+    MIXER_AVAILABLE = False
 
 # Game Constants
 WIDTH = 800
@@ -133,28 +137,29 @@ class Game:
         self.load_sounds()
         
     def load_sounds(self):
-        # Create simple sound effects using pygame's built-in sound generation
+        """Create simple sound effects using pure-Python waveform synthesis."""
         self.flap_sound = self.generate_beep(800, 100)
         self.score_sound = self.generate_beep(1000, 150)
         self.death_sound = self.generate_beep(200, 300)
-        
 
+    def play_sound(self, sound):
+        """Play a sound effect safely when audio hardware is available."""
+        if sound is not None:
+            sound.play()
 
     def generate_beep(self, frequency, duration):
+        """Generate a stereo 16-bit PCM sine wave sound without numpy."""
+        if not MIXER_AVAILABLE or not pygame.mixer.get_init():
+            return None
         sample_rate = 22050
         samples = int(duration * sample_rate / 1000)
-
-        # Generate sine wave
-        t = np.linspace(0, duration / 1000, samples, False)
-        waveform = 32767 * np.sin(2 * np.pi * frequency * t)
-
-        # Convert to 16-bit signed integers
-        waveform = waveform.astype(np.int16)
-
-        # Convert to stereo by duplicating the channel
-        stereo_waveform = np.column_stack((waveform, waveform))
-
-        return pygame.sndarray.make_sound(stereo_waveform)
+        buf = array.array("h")
+        angular = 2.0 * math.pi * frequency / sample_rate
+        for i in range(samples):
+            val = int(16000 * math.sin(angular * i))
+            buf.append(val)
+            buf.append(val)
+        return pygame.mixer.Sound(buffer=buf)
 
         
     def reset_game(self):
@@ -203,12 +208,12 @@ class Game:
                 if not pipe.passed and pipe.x + 60 < self.bird.x:
                     pipe.passed = True
                     self.score += 1
-                    self.score_sound.play()
+                    self.play_sound(self.score_sound)
                     
             # Collision detection
             if self.check_collision():
                 self.state = GAME_OVER
-                self.death_sound.play()
+                self.play_sound(self.death_sound)
                 if self.score > self.high_score:
                     self.high_score = self.score
                     self.save_high_score()
@@ -354,7 +359,7 @@ class Game:
                 elif self.state == PLAYING:
                     if event.key == pygame.K_SPACE:
                         self.bird.flap()
-                        self.flap_sound.play()
+                        self.play_sound(self.flap_sound)
                     elif event.key == pygame.K_p:
                         self.state = PAUSED
                         
