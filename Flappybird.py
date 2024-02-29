@@ -272,8 +272,8 @@ class Game:
         
         # Instructions
         instructions = [
-            "Press SPACE to start",
-            "Press SPACE to flap",
+            "Press SPACE / Click to start",
+            "SPACE / W / UP / Click to flap",
             "Press P to pause",
             "Press R to restart",
             "Press ESC to quit"
@@ -343,38 +343,52 @@ class Game:
         resume_rect = resume_text.get_rect(center=(WIDTH//2, HEIGHT//2 + 50))
         self.screen.blit(resume_text, resume_rect)
         
+    def trigger_flap(self):
+        """Make the bird flap and play the flap sound."""
+        self.bird.flap()
+        self.play_sound(self.flap_sound)
+
     def handle_events(self):
+        flap_keys = (pygame.K_SPACE, pygame.K_UP, pygame.K_w)
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return False
-                
+
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if self.state == MENU:
+                    self.state = PLAYING
+                elif self.state == PLAYING:
+                    self.trigger_flap()
+                elif self.state == GAME_OVER:
+                    self.reset_game()
+                    self.state = PLAYING
+
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     return False
-                    
+
                 if self.state == MENU:
-                    if event.key == pygame.K_SPACE:
+                    if event.key in flap_keys:
                         self.state = PLAYING
-                        
+
                 elif self.state == PLAYING:
-                    if event.key == pygame.K_SPACE:
-                        self.bird.flap()
-                        self.play_sound(self.flap_sound)
+                    if event.key in flap_keys:
+                        self.trigger_flap()
                     elif event.key == pygame.K_p:
                         self.state = PAUSED
-                        
+
                 elif self.state == PAUSED:
                     if event.key == pygame.K_p:
                         self.state = PLAYING
-                        
+
                 elif self.state == GAME_OVER:
                     if event.key == pygame.K_r:
                         self.reset_game()
                         self.state = PLAYING
-                    elif event.key == pygame.K_SPACE:
+                    elif event.key in flap_keys:
                         self.reset_game()
                         self.state = MENU
-                        
+
         return True
         
     def run(self):
