@@ -23,7 +23,7 @@ GRAVITY = 0.6
 FLAP_STRENGTH = -12
 PIPE_SPEED = 4
 PIPE_GAP = 180
-PIPE_FREQUENCY = 120  # frames between pipes
+PIPE_SPACING = 320  # horizontal pixels between pipes
 BIRD_SIZE = 25
 HIGH_SCORE_FILE = "high_score.txt"
 
@@ -102,10 +102,10 @@ class Pipe:
         self.bottom_rect = pygame.Rect(x, height + PIPE_GAP, 60, HEIGHT - height - PIPE_GAP)
         self.passed = False
         
-    def update(self):
-        self.x -= PIPE_SPEED
-        self.top_rect.x = self.x
-        self.bottom_rect.x = self.x
+    def update(self, speed_multiplier=1.0):
+        self.x -= PIPE_SPEED * speed_multiplier
+        self.top_rect.x = int(self.x)
+        self.bottom_rect.x = int(self.x)
         
     def draw(self, screen):
         # Draw pipe body
@@ -192,24 +192,27 @@ class Game:
         if self.state == PLAYING:
             # Bird update
             self.bird.update()
-            
-            # Create new pipes
-            if self.frame_count % PIPE_FREQUENCY == 0:
+
+            # Spawn pipes at consistent horizontal spacing regardless of speed
+            if not self.pipes or (WIDTH - self.pipes[-1].x) >= PIPE_SPACING:
                 self.pipes.append(self.create_pipe())
-                
-            # Update pipes
+
+            # Update pipes with active speed multiplier
             for pipe in self.pipes[:]:
-                pipe.update()
+                pipe.update(self.game_speed)
                 if pipe.is_off_screen():
                     self.pipes.remove(pipe)
-                    
+
             # Score update
             for pipe in self.pipes:
                 if not pipe.passed and pipe.x + 60 < self.bird.x:
                     pipe.passed = True
                     self.score += 1
                     self.play_sound(self.score_sound)
-                    
+
+            # Increase game speed smoothly every 5 points
+            self.game_speed = min(2.0, 1.0 + (self.score // 5) * 0.1)
+
             # Collision detection
             if self.check_collision():
                 self.state = GAME_OVER
@@ -217,11 +220,7 @@ class Game:
                 if self.score > self.high_score:
                     self.high_score = self.score
                     self.save_high_score()
-                    
-            # Increase game speed gradually
-            if self.score > 0 and self.score % 5 == 0:
-                self.game_speed = min(2.0, 1.0 + self.score * 0.1)
-                
+
             self.frame_count += 1
             
     def check_collision(self):
