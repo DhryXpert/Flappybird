@@ -59,20 +59,21 @@ class Bird:
         """Forgiving hitbox inset slightly inside the circular bird sprite."""
         return self.rect.inflate(-6, -6)
 
-    def update(self):
-        # Apply gravity
-        self.velocity += GRAVITY
-        self.y += self.velocity
+    def update(self, dt=1.0 / FPS):
+        scale = dt * FPS
+        # Apply gravity (frame-rate independent)
+        self.velocity += GRAVITY * scale
+        self.y += self.velocity * scale
 
         # Update rectangle position
         self.rect.x = int(self.x)
         self.rect.y = int(self.y)
-        
+
         # Update rotation based on velocity
         self.rotation = max(-30, min(90, self.velocity * 3))
-        
+
         # Update animation frame
-        self.animation_frame += self.animation_speed
+        self.animation_frame += self.animation_speed * scale
         
     def flap(self):
         self.velocity = FLAP_STRENGTH
@@ -121,8 +122,9 @@ class Pipe:
         )
         self.passed = False
 
-    def update(self, speed_multiplier=1.0):
-        self.x -= PIPE_SPEED * speed_multiplier
+    def update(self, speed_multiplier=1.0, dt=1.0 / FPS):
+        scale = dt * FPS
+        self.x -= PIPE_SPEED * speed_multiplier * scale
         ix = int(self.x)
         self.top_rect.x = ix
         self.bottom_rect.x = ix
@@ -217,10 +219,10 @@ class Game:
         height = random.randint(100, HEIGHT - 200)
         return Pipe(WIDTH, height)
         
-    def update(self):
+    def update(self, dt=1.0 / FPS):
         if self.state == PLAYING:
             # Bird update
-            self.bird.update()
+            self.bird.update(dt)
 
             # Spawn pipes at consistent horizontal spacing regardless of speed
             if not self.pipes or (WIDTH - self.pipes[-1].x) >= PIPE_SPACING:
@@ -228,7 +230,7 @@ class Game:
 
             # Update pipes with active speed multiplier
             for pipe in self.pipes[:]:
-                pipe.update(self.game_speed)
+                pipe.update(self.game_speed, dt)
                 if pipe.is_off_screen():
                     self.pipes.remove(pipe)
 
@@ -422,11 +424,11 @@ class Game:
     def run(self):
         running = True
         while running:
+            dt = min(self.clock.tick(FPS) / 1000.0, 0.05)
             running = self.handle_events()
-            self.update()
+            self.update(dt)
             self.draw()
-            self.clock.tick(FPS)
-            
+
         pygame.quit()
         sys.exit()
 
