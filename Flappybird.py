@@ -7,6 +7,34 @@ import sys
 
 import pygame
 
+from flappybird.config import (
+    BIRD_SIZE,
+    BLACK,
+    BLUE,
+    DARK_GREEN,
+    FLAP_STRENGTH,
+    FPS,
+    GAME_OVER,
+    GRAVITY,
+    GREEN,
+    HEIGHT,
+    HIGH_SCORE_FILE,
+    MAX_DT,
+    MENU,
+    PAUSED,
+    PIPE_CAP_HEIGHT,
+    PIPE_CAP_WIDTH,
+    PIPE_GAP,
+    PIPE_SPACING,
+    PIPE_SPEED,
+    PIPE_WIDTH,
+    PLAYING,
+    RED,
+    WHITE,
+    WIDTH,
+    YELLOW,
+)
+
 # Initialize Pygame
 pygame.init()
 try:
@@ -14,33 +42,6 @@ try:
     MIXER_AVAILABLE = True
 except pygame.error:
     MIXER_AVAILABLE = False
-
-# Game Constants
-WIDTH = 800
-HEIGHT = 600
-FPS = 60
-GRAVITY = 0.6
-FLAP_STRENGTH = -12
-PIPE_SPEED = 4
-PIPE_GAP = 180
-PIPE_SPACING = 320  # horizontal pixels between pipes
-BIRD_SIZE = 25
-HIGH_SCORE_FILE = "high_score.txt"
-
-# Colors
-WHITE = (255, 255, 255)
-BLACK = (0, 0, 0)
-BLUE = (135, 206, 235)
-GREEN = (34, 139, 34)
-RED = (255, 0, 0)
-YELLOW = (255, 255, 0)
-GRAY = (128, 128, 128)
-
-# Game States
-MENU = 0
-PLAYING = 1
-GAME_OVER = 2
-PAUSED = 3
 
 class Bird:
     """Player-controlled bird with gravity, flapping, and rotation."""
@@ -146,8 +147,8 @@ class Pipe:
         pygame.draw.rect(screen, GREEN, self.bottom_rect)
 
         # Draw pipe caps
-        pygame.draw.rect(screen, (0, 100, 0), self.top_cap_rect)
-        pygame.draw.rect(screen, (0, 100, 0), self.bottom_cap_rect)
+        pygame.draw.rect(screen, DARK_GREEN, self.top_cap_rect)
+        pygame.draw.rect(screen, DARK_GREEN, self.bottom_cap_rect)
 
     def is_off_screen(self):
         return self.x + PIPE_CAP_WIDTH - 10 < 0
@@ -424,7 +425,7 @@ class Game:
     def run(self):
         running = True
         while running:
-            dt = min(self.clock.tick(FPS) / 1000.0, 0.05)
+            dt = min(self.clock.tick(FPS) / 1000.0, MAX_DT)
             running = self.handle_events()
             self.update(dt)
             self.draw()
