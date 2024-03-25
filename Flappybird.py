@@ -1,12 +1,12 @@
 """Flappy Bird arcade game."""
 
-import array
 import math
 import random
 import sys
 
 import pygame
 
+from flappybird.audio import SoundManager
 from flappybird.config import (
     BIRD_SIZE,
     BLACK,
@@ -37,11 +37,6 @@ from flappybird.config import (
 
 # Initialize Pygame
 pygame.init()
-try:
-    pygame.mixer.init(frequency=22050, size=-16, channels=2)
-    MIXER_AVAILABLE = True
-except pygame.error:
-    MIXER_AVAILABLE = False
 
 class Bird:
     """Player-controlled bird with gravity, flapping, and rotation."""
@@ -165,33 +160,12 @@ class Game:
         self.font_small = pygame.font.SysFont("Arial", 24)
         
         self.state = MENU
+        self.audio = SoundManager()
         self.reset_game()
-        self.load_sounds()
-        
-    def load_sounds(self):
-        """Create simple sound effects using pure-Python waveform synthesis."""
-        self.flap_sound = self.generate_beep(800, 100)
-        self.score_sound = self.generate_beep(1000, 150)
-        self.death_sound = self.generate_beep(200, 300)
 
-    def play_sound(self, sound):
-        """Play a sound effect safely when audio hardware is available."""
-        if sound is not None:
-            sound.play()
-
-    def generate_beep(self, frequency, duration):
-        """Generate a stereo 16-bit PCM sine wave sound without numpy."""
-        if not MIXER_AVAILABLE or not pygame.mixer.get_init():
-            return None
-        sample_rate = 22050
-        samples = int(duration * sample_rate / 1000)
-        buf = array.array("h")
-        angular = 2.0 * math.pi * frequency / sample_rate
-        for i in range(samples):
-            val = int(16000 * math.sin(angular * i))
-            buf.append(val)
-            buf.append(val)
-        return pygame.mixer.Sound(buffer=buf)
+    def play_sound(self, name):
+        """Play a named sound effect via SoundManager."""
+        self.audio.play(name)
 
         
     def reset_game(self):
@@ -240,7 +214,7 @@ class Game:
                 if not pipe.passed and pipe.x + 60 < self.bird.x:
                     pipe.passed = True
                     self.score += 1
-                    self.play_sound(self.score_sound)
+                    self.play_sound("score")
 
             # Increase game speed smoothly every 5 points
             self.game_speed = min(2.0, 1.0 + (self.score // 5) * 0.1)
@@ -248,7 +222,7 @@ class Game:
             # Collision detection
             if self.check_collision():
                 self.state = GAME_OVER
-                self.play_sound(self.death_sound)
+                self.play_sound("death")
                 if self.score > self.high_score:
                     self.high_score = self.score
                     self.save_high_score()
@@ -377,7 +351,7 @@ class Game:
     def trigger_flap(self):
         """Make the bird flap and play the flap sound."""
         self.bird.flap()
-        self.play_sound(self.flap_sound)
+        self.play_sound("flap")
 
     def handle_events(self):
         flap_keys = (pygame.K_SPACE, pygame.K_UP, pygame.K_w)
@@ -397,6 +371,8 @@ class Game:
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     return False
+                if event.key == pygame.K_m:
+                    self.audio.toggle_mute()
 
                 if self.state == MENU:
                     if event.key in flap_keys:
