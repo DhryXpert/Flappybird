@@ -1,6 +1,5 @@
 """Flappy Bird arcade game."""
 
-import math
 import random
 import sys
 
@@ -8,25 +7,16 @@ import pygame
 
 from flappybird.audio import SoundManager
 from flappybird.config import (
-    BIRD_SIZE,
-    BLACK,
     BLUE,
-    DARK_GREEN,
-    FLAP_STRENGTH,
     FPS,
     GAME_OVER,
-    GRAVITY,
-    GREEN,
     HEIGHT,
     HIGH_SCORE_FILE,
     MAX_DT,
     MENU,
     PAUSED,
-    PIPE_CAP_HEIGHT,
-    PIPE_CAP_WIDTH,
     PIPE_GAP,
     PIPE_SPACING,
-    PIPE_SPEED,
     PIPE_WIDTH,
     PLAYING,
     RED,
@@ -34,119 +24,10 @@ from flappybird.config import (
     WIDTH,
     YELLOW,
 )
+from flappybird.entities import Bird, Pipe
 
 # Initialize Pygame
 pygame.init()
-
-class Bird:
-    """Player-controlled bird with gravity, flapping, and rotation."""
-
-    def __init__(self, x, y):
-        self.x = float(x)
-        self.y = float(y)
-        self.velocity = 0.0
-        self.rect = pygame.Rect(int(x), int(y), BIRD_SIZE, BIRD_SIZE)
-        self.rotation = 0.0
-        self.animation_frame = 0.0
-        self.animation_speed = 0.2
-
-    @property
-    def hitbox(self):
-        """Forgiving hitbox inset slightly inside the circular bird sprite."""
-        return self.rect.inflate(-6, -6)
-
-    def update(self, dt=1.0 / FPS):
-        scale = dt * FPS
-        # Apply gravity (frame-rate independent)
-        self.velocity += GRAVITY * scale
-        self.y += self.velocity * scale
-
-        # Update rectangle position
-        self.rect.x = int(self.x)
-        self.rect.y = int(self.y)
-
-        # Update rotation based on velocity
-        self.rotation = max(-30, min(90, self.velocity * 3))
-
-        # Update animation frame
-        self.animation_frame += self.animation_speed * scale
-        
-    def flap(self):
-        self.velocity = FLAP_STRENGTH
-        
-    def draw(self, screen):
-        # Create bird surface with rotation
-        bird_surface = pygame.Surface((BIRD_SIZE, BIRD_SIZE), pygame.SRCALPHA)
-        
-        # Draw bird body (circle)
-        pygame.draw.circle(bird_surface, YELLOW, (BIRD_SIZE//2, BIRD_SIZE//2), BIRD_SIZE//2)
-        
-        # Draw bird eye
-        pygame.draw.circle(bird_surface, BLACK, (BIRD_SIZE//2 + 5, BIRD_SIZE//2 - 5), 3)
-        
-        # Draw bird wing (animated)
-        wing_offset = int(3 * abs(math.sin(self.animation_frame)))
-        pygame.draw.ellipse(bird_surface, WHITE, (5, BIRD_SIZE//2 - wing_offset, 8, 6))
-        
-        # Draw bird beak
-        pygame.draw.polygon(bird_surface, RED, [(BIRD_SIZE, BIRD_SIZE//2), (BIRD_SIZE - 8, BIRD_SIZE//2 - 3), (BIRD_SIZE - 8, BIRD_SIZE//2 + 3)])
-        
-        # Rotate and draw
-        rotated_surface = pygame.transform.rotate(bird_surface, self.rotation)
-        screen.blit(rotated_surface, (self.x - rotated_surface.get_width()//2 + BIRD_SIZE//2, self.y - rotated_surface.get_height()//2 + BIRD_SIZE//2))
-
-PIPE_WIDTH = 60
-PIPE_CAP_WIDTH = 80
-PIPE_CAP_HEIGHT = 20
-
-
-class Pipe:
-    """Obstacle pair consisting of top and bottom pipe segments."""
-
-    def __init__(self, x, height):
-        self.x = float(x)
-        self.height = height
-        self.top_rect = pygame.Rect(int(x), 0, PIPE_WIDTH, height)
-        self.bottom_rect = pygame.Rect(
-            int(x), height + PIPE_GAP, PIPE_WIDTH, HEIGHT - height - PIPE_GAP
-        )
-        self.top_cap_rect = pygame.Rect(
-            int(x) - 10, height - PIPE_CAP_HEIGHT, PIPE_CAP_WIDTH, PIPE_CAP_HEIGHT
-        )
-        self.bottom_cap_rect = pygame.Rect(
-            int(x) - 10, height + PIPE_GAP, PIPE_CAP_WIDTH, PIPE_CAP_HEIGHT
-        )
-        self.passed = False
-
-    def update(self, speed_multiplier=1.0, dt=1.0 / FPS):
-        scale = dt * FPS
-        self.x -= PIPE_SPEED * speed_multiplier * scale
-        ix = int(self.x)
-        self.top_rect.x = ix
-        self.bottom_rect.x = ix
-        self.top_cap_rect.x = ix - 10
-        self.bottom_cap_rect.x = ix - 10
-
-    def collides_with(self, hitbox):
-        """Return True if the given rect overlaps either pipe body or cap."""
-        return (
-            hitbox.colliderect(self.top_rect)
-            or hitbox.colliderect(self.bottom_rect)
-            or hitbox.colliderect(self.top_cap_rect)
-            or hitbox.colliderect(self.bottom_cap_rect)
-        )
-
-    def draw(self, screen):
-        # Draw pipe body
-        pygame.draw.rect(screen, GREEN, self.top_rect)
-        pygame.draw.rect(screen, GREEN, self.bottom_rect)
-
-        # Draw pipe caps
-        pygame.draw.rect(screen, DARK_GREEN, self.top_cap_rect)
-        pygame.draw.rect(screen, DARK_GREEN, self.bottom_cap_rect)
-
-    def is_off_screen(self):
-        return self.x + PIPE_CAP_WIDTH - 10 < 0
 
 class Game:
     """Main game state controller and Pygame render loop."""
@@ -211,7 +92,7 @@ class Game:
 
             # Score update
             for pipe in self.pipes:
-                if not pipe.passed and pipe.x + 60 < self.bird.x:
+                if not pipe.passed and pipe.x + PIPE_WIDTH < self.bird.x:
                     pipe.passed = True
                     self.score += 1
                     self.play_sound("score")
