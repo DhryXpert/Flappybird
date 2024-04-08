@@ -15,15 +15,17 @@ from flappybird.config import (
     MAX_DT,
     MENU,
     PAUSED,
+    PIPE_GAP,
     PIPE_SPACING,
     PIPE_WIDTH,
+    PLAYABLE_HEIGHT,
     PLAYING,
     RED,
     WHITE,
     WIDTH,
     YELLOW,
 )
-from flappybird.entities import Bird, Pipe
+from flappybird.entities import Bird, Ground, Pipe
 
 
 class Game:
@@ -49,8 +51,9 @@ class Game:
 
     def reset_game(self):
         """Reset per-run gameplay entities and counters."""
-        self.bird = Bird(100, HEIGHT // 2)
+        self.bird = Bird(100, PLAYABLE_HEIGHT // 2)
         self.pipes = []
+        self.ground = Ground()
         self.score = 0
         self.high_score = self.load_high_score()
         self.frame_count = 0
@@ -74,13 +77,17 @@ class Game:
 
     def create_pipe(self):
         """Create a new Pipe at the right screen edge with a random gap height."""
-        height = random.randint(100, HEIGHT - 200)
+        max_top = max(120, PLAYABLE_HEIGHT - PIPE_GAP - 80)
+        height = random.randint(80, max_top)
         return Pipe(WIDTH, height)
 
     def update(self, dt=1.0 / FPS):
         """Advance gameplay physics, pipe scrolling, score, and collisions."""
-        if self.state == PLAYING:
+        if self.state == MENU:
+            self.ground.update(1.0, dt)
+        elif self.state == PLAYING:
             self.bird.update(dt)
+            self.ground.update(self.game_speed, dt)
 
             if not self.pipes or (WIDTH - self.pipes[-1].x) >= PIPE_SPACING:
                 self.pipes.append(self.create_pipe())
@@ -108,9 +115,9 @@ class Game:
             self.frame_count += 1
 
     def check_collision(self):
-        """Return True if the bird hits screen boundaries or any pipe."""
+        """Return True if the bird hits screen boundaries, ground, or any pipe."""
         hitbox = self.bird.hitbox
-        if hitbox.top <= 0 or hitbox.bottom >= HEIGHT:
+        if hitbox.top <= 0 or hitbox.bottom >= PLAYABLE_HEIGHT:
             return True
 
         for pipe in self.pipes:
@@ -125,12 +132,16 @@ class Game:
         self.draw_clouds()
 
         if self.state == MENU:
+            self.ground.draw(self.screen)
             self.draw_menu()
         elif self.state == PLAYING:
             self.draw_game()
+            self.ground.draw(self.screen)
         elif self.state == GAME_OVER:
+            self.ground.draw(self.screen)
             self.draw_game_over()
         elif self.state == PAUSED:
+            self.ground.draw(self.screen)
             self.draw_paused()
 
         pygame.display.flip()

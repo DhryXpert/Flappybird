@@ -12,14 +12,16 @@ from flappybird.config import (
     FPS,
     GRAVITY,
     GREEN,
-    HEIGHT,
+    GROUND_HEIGHT,
     PIPE_CAP_HEIGHT,
     PIPE_CAP_WIDTH,
     PIPE_GAP,
     PIPE_SPEED,
     PIPE_WIDTH,
+    PLAYABLE_HEIGHT,
     RED,
     WHITE,
+    WIDTH,
     YELLOW,
 )
 
@@ -96,7 +98,7 @@ class Pipe:
         self.base_speed = base_speed
         self.top_rect = pygame.Rect(int(x), 0, PIPE_WIDTH, height)
         self.bottom_rect = pygame.Rect(
-            int(x), height + gap, PIPE_WIDTH, HEIGHT - height - gap
+            int(x), height + gap, PIPE_WIDTH, PLAYABLE_HEIGHT - height - gap
         )
         self.top_cap_rect = pygame.Rect(
             int(x) - 10, height - PIPE_CAP_HEIGHT, PIPE_CAP_WIDTH, PIPE_CAP_HEIGHT
@@ -135,3 +137,31 @@ class Pipe:
     def is_off_screen(self):
         """Return True once the pipe cap has fully scrolled off the left edge."""
         return self.x + PIPE_CAP_WIDTH - 10 < 0
+
+
+class Ground:
+    """Scrolling grass and soil floor synced with pipe speed."""
+
+    def __init__(self, y=PLAYABLE_HEIGHT, height=GROUND_HEIGHT, tile_width=40):
+        self.y = y
+        self.height = height
+        self.tile_width = tile_width
+        self.offset = 0.0
+
+    def update(self, speed_multiplier=1.0, dt=1.0 / FPS):
+        """Scroll floor stripes leftward at pipe velocity."""
+        scale = dt * FPS
+        self.offset = (self.offset + PIPE_SPEED * speed_multiplier * scale) % self.tile_width
+
+    def draw(self, screen):
+        """Draw soil base, scrolling grass trim, and angled chevron stripes."""
+        pygame.draw.rect(screen, (222, 216, 149), (0, self.y, WIDTH, self.height))
+        pygame.draw.rect(screen, (115, 191, 46), (0, self.y, WIDTH, 14))
+        pygame.draw.line(screen, (85, 130, 30), (0, self.y), (WIDTH, self.y), 2)
+        for x in range(-self.tile_width, WIDTH + self.tile_width, self.tile_width):
+            sx = int(x - self.offset)
+            pygame.draw.polygon(
+                screen,
+                (155, 215, 70),
+                [(sx, self.y + 14), (sx + 16, self.y + 14), (sx + 8, self.y + 2), (sx - 8, self.y + 2)],
+            )
