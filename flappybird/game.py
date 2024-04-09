@@ -6,6 +6,7 @@ import sys
 import pygame
 
 from flappybird.audio import SoundManager
+from flappybird.background import CloudLayer
 from flappybird.config import (
     BLUE,
     FPS,
@@ -43,6 +44,7 @@ class Game:
 
         self.state = MENU
         self.audio = SoundManager(muted=muted)
+        self.clouds = CloudLayer()
         self.reset_game()
 
     def play_sound(self, name):
@@ -84,9 +86,11 @@ class Game:
     def update(self, dt=1.0 / FPS):
         """Advance gameplay physics, pipe scrolling, score, and collisions."""
         if self.state == MENU:
+            self.clouds.update(dt, 1.0)
             self.ground.update(1.0, dt)
         elif self.state == PLAYING:
             self.bird.update(dt)
+            self.clouds.update(dt, self.game_speed)
             self.ground.update(self.game_speed, dt)
 
             if not self.pipes or (WIDTH - self.pipes[-1].x) >= PIPE_SPACING:
@@ -129,7 +133,7 @@ class Game:
     def draw(self):
         """Render the current frame according to the active game state."""
         self.screen.fill(BLUE)
-        self.draw_clouds()
+        self.clouds.draw(self.screen)
 
         if self.state == MENU:
             self.ground.draw(self.screen)
@@ -145,15 +149,6 @@ class Game:
             self.draw_paused()
 
         pygame.display.flip()
-
-    def draw_clouds(self):
-        """Draw simple decorative clouds across the sky."""
-        for i in range(3):
-            x = (pygame.time.get_ticks() // 50 + i * 300) % (WIDTH + 100)
-            y = 50 + i * 30
-            pygame.draw.circle(self.screen, WHITE, (x, y), 20)
-            pygame.draw.circle(self.screen, WHITE, (x + 20, y), 25)
-            pygame.draw.circle(self.screen, WHITE, (x + 40, y), 20)
 
     def draw_menu(self):
         """Render main menu title, controls, and high score."""
