@@ -6,7 +6,7 @@ import sys
 import pygame
 
 from flappybird.audio import SoundManager
-from flappybird.background import CloudLayer
+from flappybird.background import CloudLayer, ParallaxSkyline
 from flappybird.config import (
     BLUE,
     FPS,
@@ -45,6 +45,7 @@ class Game:
         self.state = MENU
         self.audio = SoundManager(muted=muted)
         self.clouds = CloudLayer()
+        self.skyline = ParallaxSkyline()
         self.reset_game()
 
     def play_sound(self, name):
@@ -87,10 +88,12 @@ class Game:
         """Advance gameplay physics, pipe scrolling, score, and collisions."""
         if self.state == MENU:
             self.clouds.update(dt, 1.0)
+            self.skyline.update(dt, 1.0)
             self.ground.update(1.0, dt)
         elif self.state == PLAYING:
             self.bird.update(dt)
             self.clouds.update(dt, self.game_speed)
+            self.skyline.update(dt, self.game_speed)
             self.ground.update(self.game_speed, dt)
 
             if not self.pipes or (WIDTH - self.pipes[-1].x) >= PIPE_SPACING:
@@ -134,6 +137,7 @@ class Game:
         """Render the current frame according to the active game state."""
         self.screen.fill(BLUE)
         self.clouds.draw(self.screen)
+        self.skyline.draw(self.screen)
 
         if self.state == MENU:
             self.ground.draw(self.screen)
