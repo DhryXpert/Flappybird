@@ -1,8 +1,68 @@
 """Parallax background elements: clouds, skyline, and sky cycle."""
 
+import math
+import random
+
 import pygame
 
-from flappybird.config import FPS, PLAYABLE_HEIGHT, WHITE, WIDTH
+from flappybird.config import BLUE, FPS, PLAYABLE_HEIGHT, WHITE, WIDTH
+
+
+def lerp_color(c1, c2, t):
+    """Linearly interpolate between two RGB color tuples with t in [0, 1]."""
+    t = max(0.0, min(1.0, t))
+    return (
+        int(c1[0] + (c2[0] - c1[0]) * t),
+        int(c1[1] + (c2[1] - c1[1]) * t),
+        int(c1[2] + (c2[2] - c1[2]) * t),
+    )
+
+
+class SkyCycle:
+    """Smooth Day -> Sunset -> Night cycle driven by player score."""
+
+    DAY_SKY = BLUE
+    SUNSET_SKY = (242, 146, 102)
+    NIGHT_SKY = (22, 30, 62)
+
+    def __init__(self, seed=42):
+        rng = random.Random(seed)
+        self.stars = [
+            (rng.randint(15, WIDTH - 15), rng.randint(15, PLAYABLE_HEIGHT // 2), rng.uniform(0.0, 6.28))
+            for _ in range(36)
+        ]
+        self.time_elapsed = 0.0
+
+    def update(self, dt=1.0 / FPS):
+        """Advance star twinkle phase."""
+        self.time_elapsed += dt
+
+    def get_sky_state(self, score):
+        """Return (sky_rgb, night_alpha in 0..1) for the given score."""
+        # Cycle every 30 points: 0-10 Day->Sunset, 10-20 Sunset->Night, 20-30 Night->Day
+        phase = (score % 30) / 10.0
+        if phase < 1.0:
+            return lerp_color(self.DAY_SKY, self.SUNSET_SKY, phase), 0.0
+        if phase < 2.0:
+            t = phase - 1.0
+            return lerp_color(self.SUNSET_SKY, self.NIGHT_SKY, t), t
+        t = phase - 2.0
+        return lerp_color(self.NIGHT_SKY, self.DAY_SKY, t), 1.0 - t
+
+    def draw(self, screen, score=0):
+        """Fill sky color and render stars + crescent moon during night phases."""
+        sky_color, night_factor = self.get_sky_state(score)
+        screen.fill(sky_color)
+        if night_factor > 0.15:
+            for sx, sy, phase in self.stars:
+                brightness = int(150 + 105 * math.sin(self.time_elapsed * 3.0 + phase))
+                c = max(80, min(255, int(brightness * night_factor)))
+                pygame.draw.circle(screen, (c, c, min(255, c + 15)), (sx, sy), 2)
+            # Crescent moon
+            moon_pos = (WIDTH - 110, 85)
+            pygame.draw.circle(screen, (245, 240, 205), moon_pos, 26)
+            pygame.draw.circle(screen, sky_color, (moon_pos[0] + 10, moon_pos[1] - 6), 22)
+        return night_factor
 
 
 class CloudLayer:
@@ -64,10 +124,10 @@ class ParallaxSkyline:
         self.city_offset = (self.city_offset + 0.7 * speed_multiplier * scale) % self.pattern_width
         self.hill_offset = (self.hill_offset + 1.2 * speed_multiplier * scale) % 160
 
-    def draw(self, screen):
+    def draw(self, screen, night_factor=0.0):
         """Draw city silhouette followed by foreground hill curves."""
-        city_color = (165, 210, 222)
-        hill_color = (122, 196, 124)
+        city_color = lerp_color((165, 210, 222), (42, 54, 92), night_factor)
+        hill_color = lerp_color((122, 196, 124), (48, 92, 68), night_factor)
 
         for repeat in range(3):
             base_x = repeat * self.pattern_width - int(self.city_offset)

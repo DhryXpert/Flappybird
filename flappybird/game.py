@@ -6,9 +6,8 @@ import sys
 import pygame
 
 from flappybird.audio import SoundManager
-from flappybird.background import CloudLayer, ParallaxSkyline
+from flappybird.background import CloudLayer, ParallaxSkyline, SkyCycle
 from flappybird.config import (
-    BLUE,
     FPS,
     GAME_OVER,
     HEIGHT,
@@ -44,6 +43,7 @@ class Game:
 
         self.state = MENU
         self.audio = SoundManager(muted=muted)
+        self.sky = SkyCycle()
         self.clouds = CloudLayer()
         self.skyline = ParallaxSkyline()
         self.reset_game()
@@ -87,11 +87,13 @@ class Game:
     def update(self, dt=1.0 / FPS):
         """Advance gameplay physics, pipe scrolling, score, and collisions."""
         if self.state == MENU:
+            self.sky.update(dt)
             self.clouds.update(dt, 1.0)
             self.skyline.update(dt, 1.0)
             self.ground.update(1.0, dt)
         elif self.state == PLAYING:
             self.bird.update(dt)
+            self.sky.update(dt)
             self.clouds.update(dt, self.game_speed)
             self.skyline.update(dt, self.game_speed)
             self.ground.update(self.game_speed, dt)
@@ -135,9 +137,9 @@ class Game:
 
     def draw(self):
         """Render the current frame according to the active game state."""
-        self.screen.fill(BLUE)
+        night_factor = self.sky.draw(self.screen, self.score)
         self.clouds.draw(self.screen)
-        self.skyline.draw(self.screen)
+        self.skyline.draw(self.screen, night_factor)
 
         if self.state == MENU:
             self.ground.draw(self.screen)
