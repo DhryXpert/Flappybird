@@ -39,7 +39,9 @@ class Bird:
         self.rect = pygame.Rect(int(x), int(y), size, size)
         self.rotation = 0.0
         self.animation_frame = 0.0
-        self.animation_speed = 0.2
+        self.animation_speed = 0.25
+        self.blink_timer = 0.0
+        self.alive = True
 
     @property
     def hitbox(self):
@@ -57,28 +59,56 @@ class Bird:
 
         self.rotation = max(-30, min(90, self.velocity * 3))
         self.animation_frame += self.animation_speed * scale
+        self.blink_timer = (self.blink_timer + dt) % 3.2
 
     def flap(self):
         """Apply upward impulse."""
         self.velocity = self.flap_strength
 
     def draw(self, screen):
-        """Render the rotated bird sprite onto the target surface."""
+        """Render the rotated bird sprite with shading, blinking eye, and wing."""
         s = self.size
-        bird_surface = pygame.Surface((s, s), pygame.SRCALPHA)
+        pad = 6
+        surf_size = s + pad * 2
+        bird_surface = pygame.Surface((surf_size, surf_size), pygame.SRCALPHA)
+        cx = surf_size // 2
+        cy = surf_size // 2
+        r = s // 2
 
-        pygame.draw.circle(bird_surface, YELLOW, (s // 2, s // 2), s // 2)
-        pygame.draw.circle(bird_surface, BLACK, (s // 2 + 5, s // 2 - 5), 3)
+        # Outer outline + main body + subtle highlight
+        pygame.draw.circle(bird_surface, (70, 50, 10), (cx, cy), r + 1)
+        pygame.draw.circle(bird_surface, YELLOW, (cx, cy), r)
+        pygame.draw.circle(bird_surface, (255, 255, 165), (cx - 2, cy - 3), max(4, r // 2))
 
-        wing_offset = int(3 * abs(math.sin(self.animation_frame)))
-        pygame.draw.ellipse(bird_surface, WHITE, (5, s // 2 - wing_offset, 8, 6))
+        # Animated wing
+        wing_offset = int(3 * math.sin(self.animation_frame))
+        pygame.draw.ellipse(
+            bird_surface, (245, 245, 220), (cx - r + 2, cy - 2 + wing_offset, 11, 7)
+        )
+        pygame.draw.ellipse(
+            bird_surface, (180, 150, 40), (cx - r + 2, cy - 2 + wing_offset, 11, 7), 1
+        )
+
+        # Eye (normal blink or dizzy X when crashed)
+        eye_x, eye_y = cx + 4, cy - 4
+        if not self.alive:
+            pygame.draw.circle(bird_surface, WHITE, (eye_x, eye_y), 4)
+            pygame.draw.line(bird_surface, BLACK, (eye_x - 2, eye_y - 2), (eye_x + 2, eye_y + 2), 2)
+            pygame.draw.line(bird_surface, BLACK, (eye_x + 2, eye_y - 2), (eye_x - 2, eye_y + 2), 2)
+        elif self.blink_timer > 3.05:
+            pygame.draw.line(bird_surface, BLACK, (eye_x - 3, eye_y), (eye_x + 3, eye_y), 2)
+        else:
+            pygame.draw.circle(bird_surface, WHITE, (eye_x, eye_y), 4)
+            pygame.draw.circle(bird_surface, BLACK, (eye_x + 1, eye_y), 2)
+
+        # Two-part orange-red beak
         pygame.draw.polygon(
             bird_surface,
             RED,
-            [(s, s // 2), (s - 8, s // 2 - 3), (s - 8, s // 2 + 3)],
+            [(cx + r + 5, cy + 1), (cx + r - 3, cy - 3), (cx + r - 3, cy + 4)],
         )
 
-        rotated = pygame.transform.rotate(bird_surface, self.rotation)
+        rotated = pygame.transform.rotate(bird_surface, -self.rotation)
         screen.blit(
             rotated,
             (

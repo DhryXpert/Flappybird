@@ -115,6 +115,7 @@ class Game:
             self.game_speed = min(2.0, 1.0 + (self.score // 5) * 0.1)
 
             if self.check_collision():
+                self.bird.alive = False
                 self.state = GAME_OVER
                 self.play_sound("death")
                 if self.score > self.high_score:
