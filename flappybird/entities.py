@@ -7,11 +7,9 @@ import pygame
 from flappybird.config import (
     BIRD_SIZE,
     BLACK,
-    DARK_GREEN,
     FLAP_STRENGTH,
     FPS,
     GRAVITY,
-    GREEN,
     GROUND_HEIGHT,
     PIPE_CAP_HEIGHT,
     PIPE_CAP_WIDTH,
@@ -157,12 +155,31 @@ class Pipe:
             or hitbox.colliderect(self.bottom_cap_rect)
         )
 
+    def _draw_segment(self, screen, rect, is_cap=False):
+        """Draw a single pipe body or cap with cylindrical shading and border."""
+        if rect.height <= 0 or rect.width <= 0:
+            return
+        base_color = (74, 182, 56) if not is_cap else (84, 198, 64)
+        highlight = (145, 226, 98)
+        shadow = (38, 126, 28)
+        border = (24, 68, 18)
+
+        pygame.draw.rect(screen, base_color, rect)
+        # Cylindrical highlight band on left and shadow band on right
+        hi_w = max(6, rect.width // 6)
+        sh_w = max(8, rect.width // 5)
+        pygame.draw.rect(screen, highlight, (rect.x + 6, rect.y, hi_w, rect.height))
+        pygame.draw.rect(
+            screen, shadow, (rect.right - sh_w - 2, rect.y, sh_w, rect.height)
+        )
+        pygame.draw.rect(screen, border, rect, 2)
+
     def draw(self, screen):
         """Render top and bottom pipe bodies and caps."""
-        pygame.draw.rect(screen, GREEN, self.top_rect)
-        pygame.draw.rect(screen, GREEN, self.bottom_rect)
-        pygame.draw.rect(screen, DARK_GREEN, self.top_cap_rect)
-        pygame.draw.rect(screen, DARK_GREEN, self.bottom_cap_rect)
+        self._draw_segment(screen, self.top_rect, is_cap=False)
+        self._draw_segment(screen, self.bottom_rect, is_cap=False)
+        self._draw_segment(screen, self.top_cap_rect, is_cap=True)
+        self._draw_segment(screen, self.bottom_cap_rect, is_cap=True)
 
     def is_off_screen(self):
         """Return True once the pipe cap has fully scrolled off the left edge."""
