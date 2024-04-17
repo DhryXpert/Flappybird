@@ -26,6 +26,7 @@ from flappybird.config import (
     YELLOW,
 )
 from flappybird.entities import Bird, Ground, Pipe
+from flappybird.particles import ParticleSystem
 
 
 class Game:
@@ -46,6 +47,7 @@ class Game:
         self.sky = SkyCycle()
         self.clouds = CloudLayer()
         self.skyline = ParallaxSkyline()
+        self.particles = ParticleSystem()
         self.reset_game()
 
     def play_sound(self, name):
@@ -57,6 +59,7 @@ class Game:
         self.bird = Bird(100, PLAYABLE_HEIGHT // 2)
         self.pipes = []
         self.ground = Ground()
+        self.particles.clear()
         self.score = 0
         self.high_score = self.load_high_score()
         self.frame_count = 0
@@ -93,6 +96,7 @@ class Game:
             self.ground.update(1.0, dt)
         elif self.state == PLAYING:
             self.bird.update(dt)
+            self.particles.update(dt)
             self.sky.update(dt)
             self.clouds.update(dt, self.game_speed)
             self.skyline.update(dt, self.game_speed)
@@ -185,10 +189,11 @@ class Game:
             self.screen.blit(high_score_text, high_score_rect)
 
     def draw_game(self):
-        """Render pipes, bird, and active HUD counters."""
+        """Render pipes, bird, particles, and active HUD counters."""
         for pipe in self.pipes:
             pipe.draw(self.screen)
 
+        self.particles.draw(self.screen)
         self.bird.draw(self.screen)
 
         score_text = self.font_medium.render(f"Score: {self.score}", True, WHITE)
@@ -234,8 +239,9 @@ class Game:
         self.screen.blit(resume_text, resume_rect)
 
     def trigger_flap(self):
-        """Make the bird flap and play the flap sound."""
+        """Make the bird flap, emit feather puffs, and play the flap sound."""
         self.bird.flap()
+        self.particles.emit_flap(self.bird.x, self.bird.y + self.bird.size // 2)
         self.play_sound("flap")
 
     def handle_events(self):
