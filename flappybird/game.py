@@ -36,6 +36,7 @@ class Game:
         if not pygame.get_init():
             pygame.init()
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
+        self.canvas = pygame.Surface((WIDTH, HEIGHT))
         pygame.display.set_caption("Flappy Bird")
         self.clock = pygame.time.Clock()
         self.font_large = pygame.font.SysFont("Arial", 48, bold=True)
@@ -64,6 +65,8 @@ class Game:
         self.high_score = self.load_high_score()
         self.frame_count = 0
         self.game_speed = 1.0
+        self.shake_timer = 0.0
+        self.flash_alpha = 0.0
 
     def load_high_score(self):
         """Read saved integer high score from disk."""
@@ -121,12 +124,24 @@ class Game:
             if self.check_collision():
                 self.bird.alive = False
                 self.state = GAME_OVER
+                self.shake_timer = 0.25
+                self.flash_alpha = 190.0
+                self.particles.emit_burst(
+                    self.bird.x + self.bird.size // 2,
+                    self.bird.y + self.bird.size // 2,
+                    color=(255, 220, 80),
+                    count=22,
+                )
                 self.play_sound("death")
                 if self.score > self.high_score:
                     self.high_score = self.score
                     self.save_high_score()
 
             self.frame_count += 1
+        elif self.state == GAME_OVER:
+            self.particles.update(dt)
+            self.shake_timer = max(0.0, self.shake_timer - dt)
+            self.flash_alpha = max(0.0, self.flash_alpha - dt * 520.0)
 
     def check_collision(self):
         """Return True if the bird hits screen boundaries, ground, or any pipe."""
@@ -142,30 +157,51 @@ class Game:
 
     def draw(self):
         """Render the current frame according to the active game state."""
-        night_factor = self.sky.draw(self.screen, self.score)
-        self.clouds.draw(self.screen)
-        self.skyline.draw(self.screen, night_factor)
+        target = self.canvas
+        night_factor = self.sky.draw(target, self.score)
+        self.clouds.draw(target)
+        self.skyline.draw(target, night_factor)
 
         if self.state == MENU:
-            self.ground.draw(self.screen)
-            self.draw_menu()
+            self.ground.draw(target)
+            self.draw_menu(target)
         elif self.state == PLAYING:
-            self.draw_game()
-            self.ground.draw(self.screen)
+            self.draw_game(target)
+            self.ground.draw(target)
         elif self.state == GAME_OVER:
-            self.ground.draw(self.screen)
-            self.draw_game_over()
+            for pipe in self.pipes:
+                pipe.draw(target)
+            self.particles.draw(target)
+            self.bird.draw(target)
+            self.ground.draw(target)
+            self.draw_game_over(target)
         elif self.state == PAUSED:
-            self.ground.draw(self.screen)
-            self.draw_paused()
+            self.draw_game(target)
+            self.ground.draw(target)
+            self.draw_paused(target)
+
+        ox, oy = 0, 0
+        if self.shake_timer > 0.0:
+            mag = int(8 * (self.shake_timer / 0.25))
+            if mag > 0:
+                ox = random.randint(-mag, mag)
+                oy = random.randint(-mag, mag)
+        self.screen.fill((0, 0, 0))
+        self.screen.blit(target, (ox, oy))
+
+        if self.flash_alpha > 0.0:
+            flash = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+            flash.fill((255, 255, 255, int(self.flash_alpha)))
+            self.screen.blit(flash, (0, 0))
 
         pygame.display.flip()
 
-    def draw_menu(self):
+    def draw_menu(self, surface=None):
         """Render main menu title, controls, and high score."""
+        surface = surface or self.screen
         title = self.font_large.render("FLAPPY BIRD", True, WHITE)
         title_rect = title.get_rect(center=(WIDTH // 2, HEIGHT // 3))
-        self.screen.blit(title, title_rect)
+        surface.blit(title, title_rect)
 
         instructions = [
             "Press SPACE / Click to start",
@@ -177,7 +213,7 @@ class Game:
         for i, instruction in enumerate(instructions):
             text = self.font_small.render(instruction, True, WHITE)
             text_rect = text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + i * 30))
-            self.screen.blit(text, text_rect)
+            surface.blit(text, text_rect)
 
         if self.high_score > 0:
             high_score_text = self.font_medium.render(
@@ -186,33 +222,35 @@ class Game:
             high_score_rect = high_score_text.get_rect(
                 center=(WIDTH // 2, HEIGHT * 3 // 4 + 15)
             )
-            self.screen.blit(high_score_text, high_score_rect)
+            surface.blit(high_score_text, high_score_rect)
 
-    def draw_game(self):
+    def draw_game(self, surface=None):
         """Render pipes, bird, particles, and active HUD counters."""
+        surface = surface or self.screen
         for pipe in self.pipes:
-            pipe.draw(self.screen)
+            pipe.draw(surface)
 
-        self.particles.draw(self.screen)
-        self.bird.draw(self.screen)
+        self.particles.draw(surface)
+        self.bird.draw(surface)
 
         score_text = self.font_medium.render(f"Score: {self.score}", True, WHITE)
-        self.screen.blit(score_text, (10, 10))
+        surface.blit(score_text, (10, 10))
 
         speed_text = self.font_small.render(
             f"Speed: {self.game_speed:.1f}x", True, WHITE
         )
-        self.screen.blit(speed_text, (10, 50))
+        surface.blit(speed_text, (10, 50))
 
-    def draw_game_over(self):
+    def draw_game_over(self, surface=None):
         """Render Game Over summary and restart instructions."""
+        surface = surface or self.screen
         game_over_text = self.font_large.render("GAME OVER", True, RED)
         game_over_rect = game_over_text.get_rect(center=(WIDTH // 2, HEIGHT // 3))
-        self.screen.blit(game_over_text, game_over_rect)
+        surface.blit(game_over_text, game_over_rect)
 
         score_text = self.font_medium.render(f"Final Score: {self.score}", True, WHITE)
         score_rect = score_text.get_rect(center=(WIDTH // 2, HEIGHT // 2))
-        self.screen.blit(score_text, score_rect)
+        surface.blit(score_text, score_rect)
 
         if self.score == self.high_score and self.score > 0:
             record_label = "NEW RECORD!"
@@ -220,23 +258,24 @@ class Game:
             record_label = f"High Score: {self.high_score}"
         high_score_text = self.font_medium.render(record_label, True, YELLOW)
         high_score_rect = high_score_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 50))
-        self.screen.blit(high_score_text, high_score_rect)
+        surface.blit(high_score_text, high_score_rect)
 
         restart_text = self.font_small.render(
             "Press R to restart or SPACE for menu", True, WHITE
         )
         restart_rect = restart_text.get_rect(center=(WIDTH // 2, HEIGHT * 3 // 4))
-        self.screen.blit(restart_text, restart_rect)
+        surface.blit(restart_text, restart_rect)
 
-    def draw_paused(self):
+    def draw_paused(self, surface=None):
         """Render pause overlay."""
+        surface = surface or self.screen
         pause_text = self.font_large.render("PAUSED", True, WHITE)
         pause_rect = pause_text.get_rect(center=(WIDTH // 2, HEIGHT // 2))
-        self.screen.blit(pause_text, pause_rect)
+        surface.blit(pause_text, pause_rect)
 
         resume_text = self.font_small.render("Press P to resume", True, WHITE)
         resume_rect = resume_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 50))
-        self.screen.blit(resume_text, resume_rect)
+        surface.blit(resume_text, resume_rect)
 
     def trigger_flap(self):
         """Make the bird flap, emit feather puffs, and play the flap sound."""
