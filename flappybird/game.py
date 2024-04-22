@@ -26,7 +26,7 @@ from flappybird.config import (
     YELLOW,
 )
 from flappybird.entities import Bird, Ground, Pipe
-from flappybird.particles import ParticleSystem
+from flappybird.particles import ParticleSystem, ScorePopup
 
 
 class Game:
@@ -49,6 +49,7 @@ class Game:
         self.clouds = CloudLayer()
         self.skyline = ParallaxSkyline()
         self.particles = ParticleSystem()
+        self.popups = []
         self.reset_game()
 
     def play_sound(self, name):
@@ -61,6 +62,7 @@ class Game:
         self.pipes = []
         self.ground = Ground()
         self.particles.clear()
+        self.popups.clear()
         self.score = 0
         self.high_score = self.load_high_score()
         self.frame_count = 0
@@ -100,6 +102,9 @@ class Game:
         elif self.state == PLAYING:
             self.bird.update(dt)
             self.particles.update(dt)
+            for popup in self.popups:
+                popup.update(dt)
+            self.popups = [p for p in self.popups if p.alive]
             self.sky.update(dt)
             self.clouds.update(dt, self.game_speed)
             self.skyline.update(dt, self.game_speed)
@@ -117,6 +122,9 @@ class Game:
                 if not pipe.passed and pipe.x + PIPE_WIDTH < self.bird.x:
                     pipe.passed = True
                     self.score += 1
+                    self.popups.append(
+                        ScorePopup(self.bird.x + 10, self.bird.y - 12, "+1", YELLOW)
+                    )
                     self.play_sound("score")
 
             self.game_speed = min(2.0, 1.0 + (self.score // 5) * 0.1)
@@ -232,6 +240,8 @@ class Game:
 
         self.particles.draw(surface)
         self.bird.draw(surface)
+        for popup in self.popups:
+            popup.draw(surface, self.font_small)
 
         score_text = self.font_medium.render(f"Score: {self.score}", True, WHITE)
         surface.blit(score_text, (10, 10))

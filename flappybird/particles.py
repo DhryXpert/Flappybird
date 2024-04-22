@@ -77,3 +77,36 @@ class ParticleSystem:
     def draw(self, screen):
         for p in self.particles:
             p.draw(screen)
+
+
+class ScorePopup:
+    """Floating text popup (+1, +2, etc.) that rises and fades out."""
+
+    def __init__(self, x, y, text="+1", color=(255, 255, 255), lifetime=0.75):
+        self.x = float(x)
+        self.y = float(y)
+        self.text = text
+        self.color = color
+        self.lifetime = lifetime
+        self.age = 0.0
+
+    @property
+    def alive(self):
+        return self.age < self.lifetime
+
+    def update(self, dt):
+        self.age += dt
+        self.y -= 48.0 * dt
+
+    def draw(self, screen, font):
+        if not self.alive:
+            return
+        alpha = max(0, min(255, int(255 * (1.0 - self.age / self.lifetime))))
+        shadow = font.render(self.text, True, (20, 20, 20))
+        surf = font.render(self.text, True, self.color)
+        shadow.set_alpha(alpha)
+        surf.set_alpha(alpha)
+        pos = (int(self.x), int(self.y))
+        screen.blit(shadow, (pos[0] + 2, pos[1] + 2))
+        screen.blit(surf, pos)
+
