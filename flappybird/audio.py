@@ -6,13 +6,32 @@ import math
 import pygame
 
 
-def generate_pcm_samples(frequency, duration_ms, sample_rate=22050, amplitude=16000):
-    """Generate stereo 16-bit signed PCM sine wave samples."""
+def generate_pcm_samples(
+    frequency,
+    duration_ms,
+    sample_rate=22050,
+    amplitude=16000,
+    end_frequency=None,
+):
+    """Generate stereo 16-bit PCM sine wave samples with smooth fade envelope."""
     samples = max(1, int(duration_ms * sample_rate / 1000))
     buf = array.array("h")
-    angular = 2.0 * math.pi * frequency / sample_rate
+    attack = max(1, int(samples * 0.12))
+    release = max(1, int(samples * 0.35))
+    freq_end = frequency if end_frequency is None else end_frequency
+    phase = 0.0
     for i in range(samples):
-        val = int(amplitude * math.sin(angular * i))
+        progress = i / max(1, samples - 1)
+        inst_freq = frequency + (freq_end - frequency) * progress
+        phase += 2.0 * math.pi * inst_freq / sample_rate
+
+        env = 1.0
+        if i < attack:
+            env = i / attack
+        elif i >= samples - release:
+            env = max(0.0, (samples - 1 - i) / release)
+
+        val = int(amplitude * env * math.sin(phase))
         buf.append(val)
         buf.append(val)
     return buf
