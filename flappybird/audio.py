@@ -37,6 +37,16 @@ def generate_pcm_samples(
     return buf
 
 
+def generate_arpeggio_samples(notes, note_ms=75, sample_rate=22050, amplitude=13500):
+    """Concatenate multi-note PCM segments for fanfares and pickups."""
+    combined = array.array("h")
+    for freq in notes:
+        combined.extend(
+            generate_pcm_samples(freq, note_ms, sample_rate=sample_rate, amplitude=amplitude)
+        )
+    return combined
+
+
 class SoundManager:
     """Synthesizes and plays game audio with mute and headless support."""
 
@@ -57,15 +67,29 @@ class SoundManager:
             return False
 
     def _load_defaults(self):
-        self.sounds["flap"] = self.synthesize(800, 100)
-        self.sounds["score"] = self.synthesize(1000, 150)
-        self.sounds["death"] = self.synthesize(200, 300)
+        self.sounds["flap"] = self.synthesize(480, 90, end_frequency=780)
+        self.sounds["score"] = self.synthesize(880, 120, end_frequency=1180)
+        self.sounds["death"] = self.synthesize(320, 280, end_frequency=110)
+        self.sounds["click"] = self.synthesize(640, 55, end_frequency=720)
+        self.sounds["coin"] = self.synthesize_arpeggio([988, 1319], note_ms=55)
+        self.sounds["powerup"] = self.synthesize_arpeggio([523, 659, 784, 1047], note_ms=55)
+        self.sounds["milestone"] = self.synthesize_arpeggio([523, 659, 784, 1047], note_ms=70)
+        self.sounds["shield_break"] = self.synthesize(420, 160, end_frequency=180)
 
-    def synthesize(self, frequency, duration_ms):
+    def synthesize(self, frequency, duration_ms, end_frequency=None):
         """Create a pygame Sound object or None when mixer is unavailable."""
         if not self.mixer_available or not pygame.mixer.get_init():
             return None
-        buf = generate_pcm_samples(frequency, duration_ms)
+        buf = generate_pcm_samples(frequency, duration_ms, end_frequency=end_frequency)
+        sound = pygame.mixer.Sound(buffer=buf)
+        sound.set_volume(self.volume)
+        return sound
+
+    def synthesize_arpeggio(self, notes, note_ms=75):
+        """Create a multi-note pygame Sound object or None when mixer is unavailable."""
+        if not self.mixer_available or not pygame.mixer.get_init():
+            return None
+        buf = generate_arpeggio_samples(notes, note_ms=note_ms)
         sound = pygame.mixer.Sound(buffer=buf)
         sound.set_volume(self.volume)
         return sound

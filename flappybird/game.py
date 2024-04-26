@@ -125,7 +125,10 @@ class Game:
                     self.popups.append(
                         ScorePopup(self.bird.x + 10, self.bird.y - 12, "+1", YELLOW)
                     )
-                    self.play_sound("score")
+                    if self.score > 0 and self.score % 10 == 0:
+                        self.play_sound("milestone")
+                    else:
+                        self.play_sound("score")
 
             self.game_speed = min(2.0, 1.0 + (self.score // 5) * 0.1)
 
