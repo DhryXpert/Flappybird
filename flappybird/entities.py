@@ -40,11 +40,24 @@ class Bird:
         self.animation_speed = 0.25
         self.blink_timer = 0.0
         self.alive = True
+        self.base_y = float(y)
+        self.hover_phase = 0.0
 
     @property
     def hitbox(self):
         """Forgiving hitbox inset slightly inside the circular bird sprite."""
         return self.rect.inflate(-6, -6)
+
+    def hover(self, dt=1.0 / FPS):
+        """Bob gently in place during the Get Ready state."""
+        scale = dt * FPS
+        self.hover_phase += dt * 4.2
+        self.y = self.base_y + math.sin(self.hover_phase) * 8.0
+        self.rect.x = int(self.x)
+        self.rect.y = int(self.y)
+        self.rotation = math.sin(self.hover_phase) * 6.0
+        self.animation_frame += self.animation_speed * scale
+        self.blink_timer = (self.blink_timer + dt) % 3.2
 
     def update(self, dt=1.0 / FPS):
         """Advance bird physics and wing animation by dt seconds."""

@@ -10,6 +10,7 @@ from flappybird.background import CloudLayer, ParallaxSkyline, SkyCycle
 from flappybird.config import (
     FPS,
     GAME_OVER,
+    GET_READY,
     HEIGHT,
     HIGH_SCORE_FILE,
     MAX_DT,
@@ -100,6 +101,12 @@ class Game:
             self.clouds.update(dt, 1.0)
             self.skyline.update(dt, 1.0)
             self.ground.update(1.0, dt)
+        elif self.state == GET_READY:
+            self.bird.hover(dt)
+            self.sky.update(dt)
+            self.clouds.update(dt, 1.0)
+            self.skyline.update(dt, 1.0)
+            self.ground.update(1.0, dt)
         elif self.state == PLAYING:
             self.bird.update(dt)
             self.particles.update(dt)
@@ -179,6 +186,10 @@ class Game:
         if self.state == MENU:
             self.ground.draw(target)
             self.draw_menu(target)
+        elif self.state == GET_READY:
+            self.bird.draw(target)
+            self.ground.draw(target)
+            self.draw_get_ready(target)
         elif self.state == PLAYING:
             self.draw_game(target)
             self.ground.draw(target)
@@ -303,6 +314,20 @@ class Game:
             center=(WIDTH // 2, HEIGHT * 3 // 4),
         )
 
+    def draw_get_ready(self, surface=None):
+        """Render Get Ready hover prompt before pipes start spawning."""
+        surface = surface or self.screen
+        self.draw_text(
+            surface, self.font_large, "GET READY!", WHITE, center=(WIDTH // 2, HEIGHT // 3)
+        )
+        self.draw_text(
+            surface,
+            self.font_small,
+            "Press SPACE or Click to Flap",
+            YELLOW,
+            center=(WIDTH // 2, HEIGHT // 2 + 40),
+        )
+
     def draw_paused(self, surface=None):
         """Render pause overlay."""
         surface = surface or self.screen
@@ -326,12 +351,16 @@ class Game:
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if self.state == MENU:
+                    self.reset_game()
+                    self.state = GET_READY
+                elif self.state == GET_READY:
                     self.state = PLAYING
+                    self.trigger_flap()
                 elif self.state == PLAYING:
                     self.trigger_flap()
                 elif self.state == GAME_OVER:
                     self.reset_game()
-                    self.state = PLAYING
+                    self.state = GET_READY
 
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
@@ -341,7 +370,12 @@ class Game:
 
                 if self.state == MENU:
                     if event.key in flap_keys:
+                        self.reset_game()
+                        self.state = GET_READY
+                elif self.state == GET_READY:
+                    if event.key in flap_keys:
                         self.state = PLAYING
+                        self.trigger_flap()
                 elif self.state == PLAYING:
                     if event.key in flap_keys:
                         self.trigger_flap()
@@ -353,7 +387,7 @@ class Game:
                 elif self.state == GAME_OVER:
                     if event.key == pygame.K_r:
                         self.reset_game()
-                        self.state = PLAYING
+                        self.state = GET_READY
                     elif event.key in flap_keys:
                         self.reset_game()
                         self.state = MENU
