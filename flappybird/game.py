@@ -8,6 +8,7 @@ import pygame
 from flappybird.audio import SoundManager
 from flappybird.background import CloudLayer, ParallaxSkyline, SkyCycle
 from flappybird.config import (
+    DIFFICULTIES,
     FPS,
     GAME_OVER,
     GET_READY,
@@ -16,8 +17,6 @@ from flappybird.config import (
     MAX_DT,
     MENU,
     PAUSED,
-    PIPE_GAP,
-    PIPE_SPACING,
     PIPE_WIDTH,
     PLAYABLE_HEIGHT,
     PLAYING,
@@ -33,7 +32,7 @@ from flappybird.particles import ParticleSystem, ScorePopup
 class Game:
     """Main game state controller and Pygame render loop."""
 
-    def __init__(self, muted=False):
+    def __init__(self, muted=False, difficulty="normal"):
         if not pygame.get_init():
             pygame.init()
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -44,6 +43,7 @@ class Game:
         self.font_medium = pygame.font.SysFont("Arial", 32)
         self.font_small = pygame.font.SysFont("Arial", 24)
 
+        self.difficulty = difficulty if difficulty in DIFFICULTIES else "normal"
         self.state = MENU
         self.audio = SoundManager(muted=muted)
         self.sky = SkyCycle()
@@ -53,13 +53,36 @@ class Game:
         self.popups = []
         self.reset_game()
 
+    @property
+    def diff_cfg(self):
+        """Return active difficulty configuration dictionary."""
+        return DIFFICULTIES[self.difficulty]
+
+    def set_difficulty(self, difficulty):
+        """Select a difficulty preset ('easy', 'normal', or 'hard')."""
+        if difficulty in DIFFICULTIES:
+            self.difficulty = difficulty
+            self.reset_game()
+
+    def cycle_difficulty(self):
+        """Cycle through easy -> normal -> hard."""
+        keys = list(DIFFICULTIES.keys())
+        next_idx = (keys.index(self.difficulty) + 1) % len(keys)
+        self.set_difficulty(keys[next_idx])
+
     def play_sound(self, name):
         """Play a named sound effect via SoundManager."""
         self.audio.play(name)
 
     def reset_game(self):
         """Reset per-run gameplay entities and counters."""
-        self.bird = Bird(100, PLAYABLE_HEIGHT // 2)
+        cfg = self.diff_cfg
+        self.bird = Bird(
+            100,
+            PLAYABLE_HEIGHT // 2,
+            gravity=cfg["gravity"],
+            flap_strength=cfg["flap_strength"],
+        )
         self.pipes = []
         self.ground = Ground()
         self.particles.clear()
@@ -90,9 +113,11 @@ class Game:
 
     def create_pipe(self):
         """Create a new Pipe at the right screen edge with a random gap height."""
-        max_top = max(120, PLAYABLE_HEIGHT - PIPE_GAP - 80)
+        cfg = self.diff_cfg
+        gap = cfg["pipe_gap"]
+        max_top = max(120, PLAYABLE_HEIGHT - gap - 80)
         height = random.randint(80, max_top)
-        return Pipe(WIDTH, height)
+        return Pipe(WIDTH, height, gap=gap, base_speed=cfg["pipe_speed"])
 
     def update(self, dt=1.0 / FPS):
         """Advance gameplay physics, pipe scrolling, score, and collisions."""
@@ -119,7 +144,7 @@ class Game:
             self.skyline.update(dt, self.game_speed)
             self.ground.update(self.game_speed, dt)
 
-            if not self.pipes or (WIDTH - self.pipes[-1].x) >= PIPE_SPACING:
+            if not self.pipes or (WIDTH - self.pipes[-1].x) >= self.diff_cfg["pipe_spacing"]:
                 self.pipes.append(self.create_pipe())
 
             for pipe in self.pipes[:]:
@@ -140,7 +165,10 @@ class Game:
                     else:
                         self.play_sound("score")
 
-            self.game_speed = min(2.0, 1.0 + (self.score // 5) * 0.1)
+            cfg = self.diff_cfg
+            self.game_speed = min(
+                cfg["max_speed"], 1.0 + (self.score // 5) * cfg["speed_ramp"]
+            )
 
             if self.check_collision():
                 self.bird.alive = False
@@ -245,8 +273,8 @@ class Game:
         instructions = [
             "Press SPACE / Click to start",
             "SPACE / W / UP / Click to flap",
+            f"Mode: {self.diff_cfg['label']} (Press D or 1/2/3)",
             "Press P to pause, M to mute",
-            "Press R to restart",
             "Press ESC to quit",
         ]
         for i, instruction in enumerate(instructions):
@@ -372,6 +400,18 @@ class Game:
                     if event.key in flap_keys:
                         self.reset_game()
                         self.state = GET_READY
+                    elif event.key == pygame.K_d:
+                        self.cycle_difficulty()
+                        self.play_sound("click")
+                    elif event.key == pygame.K_1:
+                        self.set_difficulty("easy")
+                        self.play_sound("click")
+                    elif event.key == pygame.K_2:
+                        self.set_difficulty("normal")
+                        self.play_sound("click")
+                    elif event.key == pygame.K_3:
+                        self.set_difficulty("hard")
+                        self.play_sound("click")
                 elif self.state == GET_READY:
                     if event.key in flap_keys:
                         self.state = PLAYING

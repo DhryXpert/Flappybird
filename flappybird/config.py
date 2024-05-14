@@ -38,3 +38,37 @@ PLAYING = 1
 GAME_OVER = 2
 PAUSED = 3
 GET_READY = 4
+
+# Difficulty Presets
+DIFFICULTIES = {
+    "easy": {
+        "label": "Easy",
+        "gravity": 0.48,
+        "flap_strength": -10.5,
+        "pipe_speed": 3.4,
+        "pipe_gap": 210,
+        "pipe_spacing": 350,
+        "speed_ramp": 0.06,
+        "max_speed": 1.6,
+    },
+    "normal": {
+        "label": "Normal",
+        "gravity": 0.6,
+        "flap_strength": -12.0,
+        "pipe_speed": 4.0,
+        "pipe_gap": 180,
+        "pipe_spacing": 320,
+        "speed_ramp": 0.1,
+        "max_speed": 2.0,
+    },
+    "hard": {
+        "label": "Hard",
+        "gravity": 0.72,
+        "flap_strength": -13.2,
+        "pipe_speed": 4.8,
+        "pipe_gap": 152,
+        "pipe_spacing": 290,
+        "speed_ramp": 0.14,
+        "max_speed": 2.4,
+    },
+}
