@@ -117,7 +117,10 @@ class Game:
         gap = cfg["pipe_gap"]
         max_top = max(120, PLAYABLE_HEIGHT - gap - 80)
         height = random.randint(80, max_top)
-        return Pipe(WIDTH, height, gap=gap, base_speed=cfg["pipe_speed"])
+        move_speed = 0.0
+        if self.score >= 8 and random.random() < min(0.65, 0.25 + (self.score - 8) * 0.02):
+            move_speed = random.uniform(0.6, 1.35)
+        return Pipe(WIDTH, height, gap=gap, base_speed=cfg["pipe_speed"], move_speed=move_speed)
 
     def update(self, dt=1.0 / FPS):
         """Advance gameplay physics, pipe scrolling, score, and collisions."""

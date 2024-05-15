@@ -132,32 +132,51 @@ class Bird:
 class Pipe:
     """Obstacle pair consisting of top and bottom pipe segments with caps."""
 
-    def __init__(self, x, height, gap=PIPE_GAP, base_speed=PIPE_SPEED):
+    def __init__(self, x, height, gap=PIPE_GAP, base_speed=PIPE_SPEED, move_speed=0.0):
         self.x = float(x)
-        self.height = height
+        self.height = float(height)
         self.gap = gap
         self.base_speed = base_speed
-        self.top_rect = pygame.Rect(int(x), 0, PIPE_WIDTH, height)
+        self.move_speed = float(move_speed)
+        self.move_dir = 1 if move_speed else 0
+        self.min_height = 70.0
+        self.max_height = float(max(80, PLAYABLE_HEIGHT - gap - 70))
+        self.top_rect = pygame.Rect(int(x), 0, PIPE_WIDTH, int(height))
         self.bottom_rect = pygame.Rect(
-            int(x), height + gap, PIPE_WIDTH, PLAYABLE_HEIGHT - height - gap
+            int(x), int(height) + gap, PIPE_WIDTH, PLAYABLE_HEIGHT - int(height) - gap
         )
         self.top_cap_rect = pygame.Rect(
-            int(x) - 10, height - PIPE_CAP_HEIGHT, PIPE_CAP_WIDTH, PIPE_CAP_HEIGHT
+            int(x) - 10, int(height) - PIPE_CAP_HEIGHT, PIPE_CAP_WIDTH, PIPE_CAP_HEIGHT
         )
         self.bottom_cap_rect = pygame.Rect(
-            int(x) - 10, height + gap, PIPE_CAP_WIDTH, PIPE_CAP_HEIGHT
+            int(x) - 10, int(height) + gap, PIPE_CAP_WIDTH, PIPE_CAP_HEIGHT
         )
         self.passed = False
 
     def update(self, speed_multiplier=1.0, dt=1.0 / FPS):
-        """Scroll pipe leftward by speed * dt."""
+        """Scroll pipe leftward by speed * dt and apply vertical oscillation."""
         scale = dt * FPS
         self.x -= self.base_speed * speed_multiplier * scale
+        if self.move_speed > 0.0:
+            self.height += self.move_speed * self.move_dir * scale
+            if self.height <= self.min_height:
+                self.height = self.min_height
+                self.move_dir = 1
+            elif self.height >= self.max_height:
+                self.height = self.max_height
+                self.move_dir = -1
+
         ix = int(self.x)
+        ih = int(self.height)
         self.top_rect.x = ix
+        self.top_rect.height = ih
         self.bottom_rect.x = ix
+        self.bottom_rect.y = ih + self.gap
+        self.bottom_rect.height = PLAYABLE_HEIGHT - ih - self.gap
         self.top_cap_rect.x = ix - 10
+        self.top_cap_rect.y = ih - PIPE_CAP_HEIGHT
         self.bottom_cap_rect.x = ix - 10
+        self.bottom_cap_rect.y = ih + self.gap
 
     def collides_with(self, hitbox):
         """Return True if the given rect overlaps either pipe body or cap."""
