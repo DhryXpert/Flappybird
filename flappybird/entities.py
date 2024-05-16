@@ -244,3 +244,40 @@ class Ground:
                 (155, 215, 70),
                 [(sx, self.y + 14), (sx + 16, self.y + 14), (sx + 8, self.y + 2), (sx - 8, self.y + 2)],
             )
+
+
+class Coin:
+    """Spinning gold coin placed inside pipe gaps for bonus points."""
+
+    def __init__(self, x, y, radius=11, base_speed=PIPE_SPEED):
+        self.x = float(x)
+        self.y = float(y)
+        self.radius = radius
+        self.base_speed = base_speed
+        self.spin_phase = 0.0
+        self.collected = False
+        self.rect = pygame.Rect(int(x - radius), int(y - radius), radius * 2, radius * 2)
+
+    def update(self, speed_multiplier=1.0, dt=1.0 / FPS):
+        """Scroll leftward with pipes and advance spin animation."""
+        scale = dt * FPS
+        self.x -= self.base_speed * speed_multiplier * scale
+        self.spin_phase += dt * 7.0
+        self.rect.x = int(self.x - self.radius)
+        self.rect.y = int(self.y - self.radius)
+
+    def is_off_screen(self):
+        return self.x + self.radius < 0
+
+    def draw(self, screen):
+        if self.collected:
+            return
+        width_scale = max(0.28, abs(math.cos(self.spin_phase)))
+        rx = max(3, int(self.radius * width_scale))
+        ry = self.radius
+        ellipse_rect = pygame.Rect(int(self.x - rx), int(self.y - ry), rx * 2, ry * 2)
+        pygame.draw.ellipse(screen, (255, 208, 40), ellipse_rect)
+        pygame.draw.ellipse(screen, (190, 130, 15), ellipse_rect, 2)
+        if rx > 5:
+            inner_rect = ellipse_rect.inflate(-6, -6)
+            pygame.draw.ellipse(screen, (255, 240, 135), inner_rect, 1)

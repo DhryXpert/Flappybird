@@ -25,7 +25,7 @@ from flappybird.config import (
     WIDTH,
     YELLOW,
 )
-from flappybird.entities import Bird, Ground, Pipe
+from flappybird.entities import Bird, Coin, Ground, Pipe
 from flappybird.particles import ParticleSystem, ScorePopup
 
 
@@ -84,10 +84,12 @@ class Game:
             flap_strength=cfg["flap_strength"],
         )
         self.pipes = []
+        self.coins = []
         self.ground = Ground()
         self.particles.clear()
         self.popups.clear()
         self.score = 0
+        self.run_coins = 0
         self.high_score = self.load_high_score()
         self.frame_count = 0
         self.game_speed = 1.0
@@ -148,12 +150,34 @@ class Game:
             self.ground.update(self.game_speed, dt)
 
             if not self.pipes or (WIDTH - self.pipes[-1].x) >= self.diff_cfg["pipe_spacing"]:
-                self.pipes.append(self.create_pipe())
+                pipe = self.create_pipe()
+                self.pipes.append(pipe)
+                if random.random() < 0.45:
+                    coin_x = pipe.x + PIPE_WIDTH // 2
+                    coin_y = pipe.height + pipe.gap // 2
+                    self.coins.append(
+                        Coin(coin_x, coin_y, base_speed=self.diff_cfg["pipe_speed"])
+                    )
 
             for pipe in self.pipes[:]:
                 pipe.update(self.game_speed, dt)
                 if pipe.is_off_screen():
                     self.pipes.remove(pipe)
+
+            for coin in self.coins[:]:
+                coin.update(self.game_speed, dt)
+                if not coin.collected and self.bird.hitbox.colliderect(coin.rect):
+                    coin.collected = True
+                    self.run_coins += 1
+                    self.score += 2
+                    self.score_pop_timer = 0.18
+                    self.particles.emit_burst(coin.x, coin.y, color=(255, 220, 60), count=10)
+                    self.popups.append(
+                        ScorePopup(coin.x - 8, coin.y - 14, "+2", (255, 220, 60))
+                    )
+                    self.play_sound("coin")
+                if coin.collected or coin.is_off_screen():
+                    self.coins.remove(coin)
 
             for pipe in self.pipes:
                 if not pipe.passed and pipe.x + PIPE_WIDTH < self.bird.x:
@@ -299,6 +323,8 @@ class Game:
         surface = surface or self.screen
         for pipe in self.pipes:
             pipe.draw(surface)
+        for coin in self.coins:
+            coin.draw(surface)
 
         self.particles.draw(surface)
         self.bird.draw(surface)
@@ -320,6 +346,13 @@ class Game:
             f"Speed: {self.game_speed:.1f}x",
             WHITE,
             topleft=(12, 12),
+        )
+        self.draw_text(
+            surface,
+            self.font_small,
+            f"Coins: {self.run_coins}",
+            YELLOW,
+            topleft=(12, 40),
         )
 
     def draw_game_over(self, surface=None):
