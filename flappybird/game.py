@@ -27,6 +27,7 @@ from flappybird.config import (
 )
 from flappybird.entities import Bird, Coin, Ground, Pipe
 from flappybird.particles import ParticleSystem, ScorePopup
+from flappybird.powerups import PowerUpManager
 
 
 class Game:
@@ -50,6 +51,7 @@ class Game:
         self.clouds = CloudLayer()
         self.skyline = ParallaxSkyline()
         self.particles = ParticleSystem()
+        self.powerups = PowerUpManager()
         self.popups = []
         self.reset_game()
 
@@ -87,6 +89,7 @@ class Game:
         self.coins = []
         self.ground = Ground()
         self.particles.clear()
+        self.powerups.reset()
         self.popups.clear()
         self.score = 0
         self.run_coins = 0
@@ -152,17 +155,37 @@ class Game:
             if not self.pipes or (WIDTH - self.pipes[-1].x) >= self.diff_cfg["pipe_spacing"]:
                 pipe = self.create_pipe()
                 self.pipes.append(pipe)
+                gap_center_y = pipe.height + pipe.gap // 2
                 if random.random() < 0.45:
                     coin_x = pipe.x + PIPE_WIDTH // 2
-                    coin_y = pipe.height + pipe.gap // 2
                     self.coins.append(
-                        Coin(coin_x, coin_y, base_speed=self.diff_cfg["pipe_speed"])
+                        Coin(coin_x, gap_center_y, base_speed=self.diff_cfg["pipe_speed"])
+                    )
+                else:
+                    self.powerups.maybe_spawn(
+                        pipe.x + PIPE_WIDTH // 2,
+                        gap_center_y,
+                        base_speed=self.diff_cfg["pipe_speed"],
                     )
 
             for pipe in self.pipes[:]:
                 pipe.update(self.game_speed, dt)
                 if pipe.is_off_screen():
                     self.pipes.remove(pipe)
+
+            for picked in self.powerups.update(self.game_speed, dt, self.bird.hitbox):
+                self.particles.emit_burst(
+                    picked.x, picked.y, color=picked.spec["color"], count=12
+                )
+                self.popups.append(
+                    ScorePopup(
+                        picked.x - 16,
+                        picked.y - 16,
+                        picked.spec["label"].upper(),
+                        picked.spec["color"],
+                    )
+                )
+                self.play_sound("powerup")
 
             for coin in self.coins[:]:
                 coin.update(self.game_speed, dt)
@@ -325,6 +348,7 @@ class Game:
             pipe.draw(surface)
         for coin in self.coins:
             coin.draw(surface)
+        self.powerups.draw_pickups(surface, self.font_small)
 
         self.particles.draw(surface)
         self.bird.draw(surface)
