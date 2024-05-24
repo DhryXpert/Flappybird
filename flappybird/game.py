@@ -99,6 +99,7 @@ class Game:
         self.shake_timer = 0.0
         self.flash_alpha = 0.0
         self.score_pop_timer = 0.0
+        self.invuln_timer = 0.0
 
     def load_high_score(self):
         """Read saved integer high score from disk."""
@@ -144,6 +145,7 @@ class Game:
             self.bird.update(dt)
             self.particles.update(dt)
             self.score_pop_timer = max(0.0, self.score_pop_timer - dt)
+            self.invuln_timer = max(0.0, self.invuln_timer - dt)
             for popup in self.popups:
                 popup.update(dt)
             self.popups = [p for p in self.popups if p.alive]
@@ -220,21 +222,42 @@ class Game:
                 cfg["max_speed"], 1.0 + (self.score // 5) * cfg["speed_ramp"]
             )
 
-            if self.check_collision():
-                self.bird.alive = False
-                self.state = GAME_OVER
-                self.shake_timer = 0.25
-                self.flash_alpha = 190.0
-                self.particles.emit_burst(
-                    self.bird.x + self.bird.size // 2,
-                    self.bird.y + self.bird.size // 2,
-                    color=(255, 220, 80),
-                    count=22,
-                )
-                self.play_sound("death")
-                if self.score > self.high_score:
-                    self.high_score = self.score
-                    self.save_high_score()
+            if self.invuln_timer <= 0.0 and self.check_collision():
+                if self.powerups.has_shield:
+                    self.powerups.has_shield = False
+                    self.invuln_timer = 1.2
+                    self.shake_timer = 0.14
+                    if self.bird.hitbox.bottom >= PLAYABLE_HEIGHT:
+                        self.bird.y = PLAYABLE_HEIGHT - self.bird.size - 8
+                        self.bird.velocity = self.diff_cfg["flap_strength"] * 0.75
+                    elif self.bird.hitbox.top <= 0:
+                        self.bird.y = 8.0
+                        self.bird.velocity = 2.0
+                    self.particles.emit_burst(
+                        self.bird.x + self.bird.size // 2,
+                        self.bird.y + self.bird.size // 2,
+                        color=(72, 202, 248),
+                        count=16,
+                    )
+                    self.popups.append(
+                        ScorePopup(self.bird.x, self.bird.y - 16, "SHIELD!", (72, 202, 248))
+                    )
+                    self.play_sound("shield_break")
+                else:
+                    self.bird.alive = False
+                    self.state = GAME_OVER
+                    self.shake_timer = 0.25
+                    self.flash_alpha = 190.0
+                    self.particles.emit_burst(
+                        self.bird.x + self.bird.size // 2,
+                        self.bird.y + self.bird.size // 2,
+                        color=(255, 220, 80),
+                        count=22,
+                    )
+                    self.play_sound("death")
+                    if self.score > self.high_score:
+                        self.high_score = self.score
+                        self.save_high_score()
 
             self.frame_count += 1
         elif self.state == GAME_OVER:
@@ -351,7 +374,14 @@ class Game:
         self.powerups.draw_pickups(surface, self.font_small)
 
         self.particles.draw(surface)
-        self.bird.draw(surface)
+        if self.invuln_timer <= 0.0 or int(self.invuln_timer * 15) % 2 == 0:
+            self.bird.draw(surface)
+        if self.powerups.has_shield:
+            center = (
+                int(self.bird.x + self.bird.size // 2),
+                int(self.bird.y + self.bird.size // 2),
+            )
+            pygame.draw.circle(surface, (72, 202, 248), center, self.bird.size // 2 + 7, 2)
         for popup in self.popups:
             popup.draw(surface, self.font_small)
 
