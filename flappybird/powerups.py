@@ -132,3 +132,22 @@ class PowerUpManager:
     def draw_pickups(self, screen, font=None):
         for pickup in self.pickups:
             pickup.draw(screen, font)
+
+    def draw_hud(self, screen, font, x=12, y=72):
+        """Render active Shield badge and timed buff countdown bars."""
+        cy = y
+        if self.has_shield:
+            spec = POWERUP_DEFS[POWERUP_SHIELD]
+            label = font.render("SHIELD ACTIVE", True, spec["color"])
+            screen.blit(label, (x, cy))
+            cy += 24
+        for kind, remaining in self.timers.items():
+            spec = POWERUP_DEFS[kind]
+            duration = max(0.1, spec["duration"])
+            ratio = max(0.0, min(1.0, remaining / duration))
+            label = font.render(f"{spec['label']} {remaining:.1f}s", True, WHITE)
+            screen.blit(label, (x, cy))
+            bar_y = cy + 20
+            pygame.draw.rect(screen, (40, 44, 52), (x, bar_y, 110, 6))
+            pygame.draw.rect(screen, spec["color"], (x, bar_y, int(110 * ratio), 6))
+            cy += 32

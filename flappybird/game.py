@@ -27,7 +27,11 @@ from flappybird.config import (
 )
 from flappybird.entities import Bird, Coin, Ground, Pipe
 from flappybird.particles import ParticleSystem, ScorePopup
-from flappybird.powerups import PowerUpManager
+from flappybird.powerups import (
+    POWERUP_MINI,
+    POWERUP_SLOWMO,
+    PowerUpManager,
+)
 
 
 class Game:
@@ -218,9 +222,13 @@ class Game:
                         self.play_sound("score")
 
             cfg = self.diff_cfg
-            self.game_speed = min(
+            base_mult = min(
                 cfg["max_speed"], 1.0 + (self.score // 5) * cfg["speed_ramp"]
             )
+            self.game_speed = base_mult * (
+                0.6 if self.powerups.is_active(POWERUP_SLOWMO) else 1.0
+            )
+            self.bird.set_scale(0.65 if self.powerups.is_active(POWERUP_MINI) else 1.0)
 
             if self.invuln_timer <= 0.0 and self.check_collision():
                 if self.powerups.has_shield:
@@ -408,6 +416,7 @@ class Game:
             YELLOW,
             topleft=(12, 40),
         )
+        self.powerups.draw_hud(surface, self.font_small, x=12, y=72)
 
     def draw_game_over(self, surface=None):
         """Render Game Over summary and restart instructions."""

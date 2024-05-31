@@ -30,6 +30,7 @@ class Bird:
     def __init__(self, x, y, size=BIRD_SIZE, gravity=GRAVITY, flap_strength=FLAP_STRENGTH):
         self.x = float(x)
         self.y = float(y)
+        self.base_size = size
         self.size = size
         self.gravity = gravity
         self.flap_strength = flap_strength
@@ -46,7 +47,16 @@ class Bird:
     @property
     def hitbox(self):
         """Forgiving hitbox inset slightly inside the circular bird sprite."""
-        return self.rect.inflate(-6, -6)
+        inset = max(2, self.size // 4)
+        return self.rect.inflate(-inset, -inset)
+
+    def set_scale(self, factor=1.0):
+        """Resize bird sprite and rect around current position (for Mini power-up)."""
+        new_size = max(12, int(self.base_size * factor))
+        if new_size != self.size:
+            self.size = new_size
+            self.rect.width = new_size
+            self.rect.height = new_size
 
     def hover(self, dt=1.0 / FPS):
         """Bob gently in place during the Get Ready state."""
