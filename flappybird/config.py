@@ -21,6 +21,7 @@ BIRD_SIZE = 25
 
 # Persistence
 HIGH_SCORE_FILE = "high_score.txt"
+SAVE_DATA_FILE = "save_data.json"
 
 # Colors
 WHITE = (255, 255, 255)

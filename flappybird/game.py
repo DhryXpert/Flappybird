@@ -13,7 +13,6 @@ from flappybird.config import (
     GAME_OVER,
     GET_READY,
     HEIGHT,
-    HIGH_SCORE_FILE,
     MAX_DT,
     MENU,
     PAUSED,
@@ -21,6 +20,7 @@ from flappybird.config import (
     PLAYABLE_HEIGHT,
     PLAYING,
     RED,
+    SAVE_DATA_FILE,
     WHITE,
     WIDTH,
     YELLOW,
@@ -32,12 +32,13 @@ from flappybird.powerups import (
     POWERUP_SLOWMO,
     PowerUpManager,
 )
+from flappybird.storage import SaveStorage
 
 
 class Game:
     """Main game state controller and Pygame render loop."""
 
-    def __init__(self, muted=False, difficulty="normal"):
+    def __init__(self, muted=None, difficulty=None, save_path=SAVE_DATA_FILE):
         if not pygame.get_init():
             pygame.init()
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -48,9 +49,15 @@ class Game:
         self.font_medium = pygame.font.SysFont("Arial", 32)
         self.font_small = pygame.font.SysFont("Arial", 24)
 
-        self.difficulty = difficulty if difficulty in DIFFICULTIES else "normal"
+        self.storage = SaveStorage(path=save_path)
+        settings = self.storage.data["settings"]
+        chosen_diff = difficulty or settings.get("difficulty", "normal")
+        self.difficulty = chosen_diff if chosen_diff in DIFFICULTIES else "normal"
+        effective_muted = settings.get("muted", False) if muted is None else muted
         self.state = MENU
-        self.audio = SoundManager(muted=muted)
+        self.audio = SoundManager(
+            muted=effective_muted, volume=settings.get("volume", 0.7)
+        )
         self.sky = SkyCycle()
         self.clouds = CloudLayer()
         self.skyline = ParallaxSkyline()
@@ -68,6 +75,8 @@ class Game:
         """Select a difficulty preset ('easy', 'normal', or 'hard')."""
         if difficulty in DIFFICULTIES:
             self.difficulty = difficulty
+            self.storage.data["settings"]["difficulty"] = difficulty
+            self.storage.save()
             self.reset_game()
 
     def cycle_difficulty(self):
@@ -96,7 +105,10 @@ class Game:
         self.powerups.reset()
         self.popups.clear()
         self.score = 0
+        self.pipes_passed = 0
         self.run_coins = 0
+        self.shields_used = 0
+        self.is_new_record = False
         self.high_score = self.load_high_score()
         self.frame_count = 0
         self.game_speed = 1.0
@@ -106,20 +118,19 @@ class Game:
         self.invuln_timer = 0.0
 
     def load_high_score(self):
-        """Read saved integer high score from disk."""
-        try:
-            with open(HIGH_SCORE_FILE, "r", encoding="utf-8") as f:
-                return int(f.read().strip())
-        except (OSError, ValueError):
-            return 0
+        """Read saved high score for the active difficulty."""
+        return self.storage.get_high_score(self.difficulty)
 
     def save_high_score(self):
-        """Persist current high score to disk."""
-        try:
-            with open(HIGH_SCORE_FILE, "w", encoding="utf-8") as f:
-                f.write(str(self.high_score))
-        except OSError:
-            pass
+        """Persist current progression and high score."""
+        self.is_new_record = self.storage.record_run(
+            self.difficulty,
+            self.score,
+            self.pipes_passed,
+            self.run_coins,
+            self.shields_used,
+        )
+        self.high_score = self.storage.get_high_score(self.difficulty)
 
     def create_pipe(self):
         """Create a new Pipe at the right screen edge with a random gap height."""
@@ -211,6 +222,7 @@ class Game:
             for pipe in self.pipes:
                 if not pipe.passed and pipe.x + PIPE_WIDTH < self.bird.x:
                     pipe.passed = True
+                    self.pipes_passed += 1
                     self.score += 1
                     self.score_pop_timer = 0.18
                     self.popups.append(
@@ -233,6 +245,7 @@ class Game:
             if self.invuln_timer <= 0.0 and self.check_collision():
                 if self.powerups.has_shield:
                     self.powerups.has_shield = False
+                    self.shields_used += 1
                     self.invuln_timer = 1.2
                     self.shake_timer = 0.14
                     if self.bird.hitbox.bottom >= PLAYABLE_HEIGHT:
@@ -263,9 +276,7 @@ class Game:
                         count=22,
                     )
                     self.play_sound("death")
-                    if self.score > self.high_score:
-                        self.high_score = self.score
-                        self.save_high_score()
+                    self.save_high_score()
 
             self.frame_count += 1
         elif self.state == GAME_OVER:
@@ -426,7 +437,7 @@ class Game:
             surface, self.font_medium, f"Final Score: {self.score}", WHITE, center=(WIDTH // 2, HEIGHT // 2)
         )
 
-        if self.score == self.high_score and self.score > 0:
+        if self.is_new_record and self.score > 0:
             record_label = "NEW RECORD!"
         else:
             record_label = f"High Score: {self.high_score}"
