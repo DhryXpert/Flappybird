@@ -39,6 +39,9 @@ PLAYING = 1
 GAME_OVER = 2
 PAUSED = 3
 GET_READY = 4
+SKINS = 5
+SETTINGS = 6
+STATS = 7
 
 # Difficulty Presets
 DIFFICULTIES = {

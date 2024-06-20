@@ -33,6 +33,7 @@ from flappybird.powerups import (
     PowerUpManager,
 )
 from flappybird.storage import SaveStorage
+from flappybird.ui import ButtonGroup, UIButton
 
 
 class Game:
@@ -64,7 +65,59 @@ class Game:
         self.particles = ParticleSystem()
         self.powerups = PowerUpManager()
         self.popups = []
+        self.menu_buttons = self._build_menu_buttons()
         self.reset_game()
+
+    def _build_menu_buttons(self):
+        """Construct interactive Main Menu buttons."""
+        bw, bh = 230, 42
+        bx = WIDTH // 2 - bw // 2
+        start_y = 225
+        gap = 52
+        return ButtonGroup(
+            [
+                UIButton(
+                    (bx, start_y, bw, bh),
+                    "Play Game",
+                    lambda: self._start_run(),
+                    bg_color=(46, 148, 72),
+                    hover_color=(64, 184, 94),
+                ),
+                UIButton(
+                    (bx, start_y + gap, bw, bh),
+                    f"Mode: {self.diff_cfg['label']}",
+                    lambda: self._on_menu_cycle_difficulty(),
+                ),
+                UIButton(
+                    (bx, start_y + gap * 2, bw, bh),
+                    "Bird Skins",
+                    lambda: self._open_state(5),
+                ),
+                UIButton(
+                    (bx, start_y + gap * 3, bw, bh),
+                    "Stats & Medals",
+                    lambda: self._open_state(7),
+                ),
+                UIButton(
+                    (bx, start_y + gap * 4, bw, bh),
+                    "Settings",
+                    lambda: self._open_state(6),
+                ),
+            ]
+        )
+
+    def _start_run(self):
+        self.audio.play("click")
+        self.reset_game()
+        self.state = GET_READY
+
+    def _on_menu_cycle_difficulty(self):
+        self.audio.play("click")
+        self.cycle_difficulty()
+
+    def _open_state(self, state):
+        self.audio.play("click")
+        self.state = state
 
     @property
     def diff_cfg(self):
@@ -77,6 +130,8 @@ class Game:
             self.difficulty = difficulty
             self.storage.data["settings"]["difficulty"] = difficulty
             self.storage.save()
+            if hasattr(self, "menu_buttons") and len(self.menu_buttons.buttons) > 1:
+                self.menu_buttons.buttons[1].label = f"Mode: {self.diff_cfg['label']}"
             self.reset_game()
 
     def cycle_difficulty(self):
@@ -324,6 +379,11 @@ class Game:
             self.draw_game(target)
             self.ground.draw(target)
             self.draw_paused(target)
+        else:
+            self.ground.draw(target)
+            self.draw_text(
+                target, self.font_medium, "Press ESC to return", WHITE, center=(WIDTH // 2, HEIGHT // 2)
+            )
 
         ox, oy = 0, 0
         if self.shake_timer > 0.0:
@@ -358,30 +418,26 @@ class Game:
         surface.blit(text_surf, rect.topleft)
 
     def draw_menu(self, surface=None):
-        """Render main menu title, controls, and high score."""
+        """Render main menu title, interactive buttons, coins, and high score."""
         surface = surface or self.screen
-        self.draw_text(surface, self.font_large, "FLAPPY BIRD", WHITE, center=(WIDTH // 2, HEIGHT // 3))
-
-        instructions = [
-            "Press SPACE / Click to start",
-            "SPACE / W / UP / Click to flap",
-            f"Mode: {self.diff_cfg['label']} (Press D or 1/2/3)",
-            "Press P to pause, M to mute",
-            "Press ESC to quit",
-        ]
-        for i, instruction in enumerate(instructions):
-            self.draw_text(
-                surface, self.font_small, instruction, WHITE, center=(WIDTH // 2, HEIGHT // 2 + i * 30)
-            )
-
-        if self.high_score > 0:
-            self.draw_text(
-                surface,
-                self.font_medium,
-                f"High Score: {self.high_score}",
-                YELLOW,
-                center=(WIDTH // 2, HEIGHT * 3 // 4 + 15),
-            )
+        self.draw_text(
+            surface, self.font_large, "FLAPPY BIRD", WHITE, center=(WIDTH // 2, 120)
+        )
+        self.draw_text(
+            surface,
+            self.font_small,
+            f"Best ({self.diff_cfg['label']}): {self.high_score}   |   Coins: {self.storage.data['coins']}",
+            YELLOW,
+            center=(WIDTH // 2, 175),
+        )
+        self.menu_buttons.draw(surface, self.font_small)
+        self.draw_text(
+            surface,
+            self.font_small,
+            "Arrow Keys / Mouse to select  •  M: Mute  •  ESC: Quit",
+            WHITE,
+            center=(WIDTH // 2, PLAYABLE_HEIGHT - 26),
+        )
 
     def draw_game(self, surface=None):
         """Render pipes, bird, particles, and active HUD counters."""
@@ -487,10 +543,13 @@ class Game:
             if event.type == pygame.QUIT:
                 return False
 
+            if event.type == pygame.MOUSEMOTION:
+                if self.state == MENU:
+                    self.menu_buttons.handle_mouse_move(event.pos)
+
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if self.state == MENU:
-                    self.reset_game()
-                    self.state = GET_READY
+                    self.menu_buttons.handle_click(event.pos)
                 elif self.state == GET_READY:
                     self.state = PLAYING
                     self.trigger_flap()
@@ -502,17 +561,24 @@ class Game:
 
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
+                    if self.state in (5, 6, 7):
+                        self.state = MENU
+                        continue
                     return False
                 if event.key == pygame.K_m:
                     self.audio.toggle_mute()
 
                 if self.state == MENU:
-                    if event.key in flap_keys:
-                        self.reset_game()
-                        self.state = GET_READY
+                    if event.key == pygame.K_UP:
+                        self.menu_buttons.move_focus(-1)
+                    elif event.key == pygame.K_DOWN:
+                        self.menu_buttons.move_focus(1)
+                    elif event.key == pygame.K_RETURN:
+                        self.menu_buttons.activate_focused()
+                    elif event.key == pygame.K_SPACE:
+                        self._start_run()
                     elif event.key == pygame.K_d:
-                        self.cycle_difficulty()
-                        self.play_sound("click")
+                        self._on_menu_cycle_difficulty()
                     elif event.key == pygame.K_1:
                         self.set_difficulty("easy")
                         self.play_sound("click")
