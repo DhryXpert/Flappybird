@@ -76,3 +76,52 @@ DIFFICULTIES = {
         "max_speed": 2.4,
     },
 }
+
+# Bird Skins Catalog
+BIRD_SKINS = {
+    "classic": {
+        "name": "Classic Yellow",
+        "cost": 0,
+        "body": (255, 224, 32),
+        "highlight": (255, 255, 165),
+        "wing": (245, 245, 220),
+        "beak": (242, 72, 42),
+        "trail": (255, 255, 235),
+    },
+    "bluejay": {
+        "name": "Blue Jay",
+        "cost": 5,
+        "body": (56, 152, 236),
+        "highlight": (150, 215, 255),
+        "wing": (230, 242, 255),
+        "beak": (255, 175, 45),
+        "trail": (180, 228, 255),
+    },
+    "crimson": {
+        "name": "Crimson",
+        "cost": 10,
+        "body": (222, 54, 62),
+        "highlight": (255, 138, 132),
+        "wing": (250, 215, 210),
+        "beak": (255, 200, 50),
+        "trail": (255, 170, 160),
+    },
+    "golden": {
+        "name": "Golden Eagle",
+        "cost": 20,
+        "body": (255, 194, 24),
+        "highlight": (255, 245, 170),
+        "wing": (255, 235, 130),
+        "beak": (220, 95, 20),
+        "trail": (255, 225, 100),
+    },
+    "cyber": {
+        "name": "Cyber Neon",
+        "cost": 35,
+        "body": (28, 228, 198),
+        "highlight": (175, 255, 245),
+        "wing": (210, 90, 255),
+        "beak": (255, 64, 160),
+        "trail": (110, 255, 230),
+    },
+}

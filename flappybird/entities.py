@@ -6,6 +6,7 @@ import pygame
 
 from flappybird.config import (
     BIRD_SIZE,
+    BIRD_SKINS,
     BLACK,
     FLAP_STRENGTH,
     FPS,
@@ -17,23 +18,30 @@ from flappybird.config import (
     PIPE_SPEED,
     PIPE_WIDTH,
     PLAYABLE_HEIGHT,
-    RED,
     WHITE,
     WIDTH,
-    YELLOW,
 )
 
 
 class Bird:
     """Player-controlled bird with gravity, flapping, and rotation."""
 
-    def __init__(self, x, y, size=BIRD_SIZE, gravity=GRAVITY, flap_strength=FLAP_STRENGTH):
+    def __init__(
+        self,
+        x,
+        y,
+        size=BIRD_SIZE,
+        gravity=GRAVITY,
+        flap_strength=FLAP_STRENGTH,
+        skin_id="classic",
+    ):
         self.x = float(x)
         self.y = float(y)
         self.base_size = size
         self.size = size
         self.gravity = gravity
         self.flap_strength = flap_strength
+        self.skin_id = skin_id if skin_id in BIRD_SKINS else "classic"
         self.velocity = 0.0
         self.rect = pygame.Rect(int(x), int(y), size, size)
         self.rotation = 0.0
@@ -87,7 +95,7 @@ class Bird:
         self.velocity = self.flap_strength
 
     def draw(self, screen):
-        """Render the rotated bird sprite with shading, blinking eye, and wing."""
+        """Render the rotated bird sprite with active skin palette and blinking eye."""
         s = self.size
         pad = 6
         surf_size = s + pad * 2
@@ -95,19 +103,20 @@ class Bird:
         cx = surf_size // 2
         cy = surf_size // 2
         r = s // 2
+        skin = BIRD_SKINS.get(self.skin_id, BIRD_SKINS["classic"])
 
         # Outer outline + main body + subtle highlight
-        pygame.draw.circle(bird_surface, (70, 50, 10), (cx, cy), r + 1)
-        pygame.draw.circle(bird_surface, YELLOW, (cx, cy), r)
-        pygame.draw.circle(bird_surface, (255, 255, 165), (cx - 2, cy - 3), max(4, r // 2))
+        pygame.draw.circle(bird_surface, (35, 35, 45), (cx, cy), r + 1)
+        pygame.draw.circle(bird_surface, skin["body"], (cx, cy), r)
+        pygame.draw.circle(bird_surface, skin["highlight"], (cx - 2, cy - 3), max(4, r // 2))
 
         # Animated wing
         wing_offset = int(3 * math.sin(self.animation_frame))
         pygame.draw.ellipse(
-            bird_surface, (245, 245, 220), (cx - r + 2, cy - 2 + wing_offset, 11, 7)
+            bird_surface, skin["wing"], (cx - r + 2, cy - 2 + wing_offset, 11, 7)
         )
         pygame.draw.ellipse(
-            bird_surface, (180, 150, 40), (cx - r + 2, cy - 2 + wing_offset, 11, 7), 1
+            bird_surface, (60, 60, 80), (cx - r + 2, cy - 2 + wing_offset, 11, 7), 1
         )
 
         # Eye (normal blink or dizzy X when crashed)
@@ -122,10 +131,10 @@ class Bird:
             pygame.draw.circle(bird_surface, WHITE, (eye_x, eye_y), 4)
             pygame.draw.circle(bird_surface, BLACK, (eye_x + 1, eye_y), 2)
 
-        # Two-part orange-red beak
+        # Beak
         pygame.draw.polygon(
             bird_surface,
-            RED,
+            skin["beak"],
             [(cx + r + 5, cy + 1), (cx + r - 3, cy - 3), (cx + r - 3, cy + 4)],
         )
 

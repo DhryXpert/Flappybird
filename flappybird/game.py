@@ -8,6 +8,7 @@ import pygame
 from flappybird.audio import SoundManager
 from flappybird.background import CloudLayer, ParallaxSkyline, SkyCycle
 from flappybird.config import (
+    BIRD_SKINS,
     DIFFICULTIES,
     FPS,
     GAME_OVER,
@@ -152,6 +153,7 @@ class Game:
             PLAYABLE_HEIGHT // 2,
             gravity=cfg["gravity"],
             flap_strength=cfg["flap_strength"],
+            skin_id=self.storage.data.get("selected_skin", "classic"),
         )
         self.pipes = []
         self.coins = []
@@ -533,7 +535,10 @@ class Game:
     def trigger_flap(self):
         """Make the bird flap, emit feather puffs, and play the flap sound."""
         self.bird.flap()
-        self.particles.emit_flap(self.bird.x, self.bird.y + self.bird.size // 2)
+        skin = BIRD_SKINS.get(self.bird.skin_id, BIRD_SKINS["classic"])
+        self.particles.emit_flap(
+            self.bird.x, self.bird.y + self.bird.size // 2, color=skin["trail"]
+        )
         self.play_sound("flap")
 
     def handle_events(self):

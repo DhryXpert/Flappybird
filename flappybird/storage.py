@@ -4,7 +4,7 @@ import copy
 import json
 import os
 
-from flappybird.config import HIGH_SCORE_FILE, SAVE_DATA_FILE
+from flappybird.config import BIRD_SKINS, HIGH_SCORE_FILE, SAVE_DATA_FILE
 
 DEFAULT_DATA = {
     "high_scores": {"easy": 0, "normal": 0, "hard": 0},
@@ -99,3 +99,21 @@ class SaveStorage:
             stats["best_streak"] = pipes_passed
         self.save()
         return is_new_record
+
+    def unlock_or_select_skin(self, skin_id):
+        """Select skin if unlocked, or spend coins to unlock and select it."""
+        if skin_id not in BIRD_SKINS:
+            return False, "Unknown skin"
+        unlocked = self.data["unlocked_skins"]
+        if skin_id in unlocked:
+            self.data["selected_skin"] = skin_id
+            self.save()
+            return True, "Selected"
+        cost = BIRD_SKINS[skin_id]["cost"]
+        if self.data["coins"] >= cost:
+            self.data["coins"] -= cost
+            unlocked.append(skin_id)
+            self.data["selected_skin"] = skin_id
+            self.save()
+            return True, "Unlocked"
+        return False, "Not enough coins"
