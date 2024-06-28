@@ -22,6 +22,9 @@ from flappybird.config import (
     PLAYING,
     RED,
     SAVE_DATA_FILE,
+    SETTINGS,
+    SKINS,
+    STATS,
     WHITE,
     WIDTH,
     YELLOW,
@@ -67,6 +70,9 @@ class Game:
         self.powerups = PowerUpManager()
         self.popups = []
         self.menu_buttons = self._build_menu_buttons()
+        self.skin_buttons = self._build_skin_buttons()
+        self.skin_notice = ""
+        self.preview_bird = Bird(WIDTH // 2 - 16, 132, size=32)
         self.reset_game()
 
     def _build_menu_buttons(self):
@@ -92,20 +98,61 @@ class Game:
                 UIButton(
                     (bx, start_y + gap * 2, bw, bh),
                     "Bird Skins",
-                    lambda: self._open_state(5),
+                    lambda: self._open_state(SKINS),
                 ),
                 UIButton(
                     (bx, start_y + gap * 3, bw, bh),
                     "Stats & Medals",
-                    lambda: self._open_state(7),
+                    lambda: self._open_state(STATS),
                 ),
                 UIButton(
                     (bx, start_y + gap * 4, bw, bh),
                     "Settings",
-                    lambda: self._open_state(6),
+                    lambda: self._open_state(SETTINGS),
                 ),
             ]
         )
+
+    def _build_skin_buttons(self):
+        """Construct interactive Skin Shop buttons."""
+        buttons = []
+        bw, bh = 320, 40
+        bx = WIDTH // 2 - bw // 2
+        start_y = 200
+        unlocked = self.storage.data["unlocked_skins"]
+        selected = self.storage.data["selected_skin"]
+        for i, (skin_id, spec) in enumerate(BIRD_SKINS.items()):
+            if skin_id == selected:
+                suffix = " [EQUIPPED]"
+            elif skin_id in unlocked:
+                suffix = " [OWNED]"
+            else:
+                suffix = f" ({spec['cost']} Coins)"
+            buttons.append(
+                UIButton(
+                    (bx, start_y + i * 48, bw, bh),
+                    f"{spec['name']}{suffix}",
+                    lambda sid=skin_id: self._select_skin(sid),
+                )
+            )
+        buttons.append(
+            UIButton(
+                (bx, start_y + len(BIRD_SKINS) * 48 + 8, bw, bh),
+                "Back to Menu",
+                lambda: self._open_state(MENU),
+                bg_color=(85, 58, 62),
+                hover_color=(128, 78, 84),
+            )
+        )
+        return ButtonGroup(buttons)
+
+    def _select_skin(self, skin_id):
+        ok, msg = self.storage.unlock_or_select_skin(skin_id)
+        self.audio.play("coin" if ok else "click")
+        self.skin_notice = f"{BIRD_SKINS[skin_id]['name']}: {msg}"
+        self.preview_bird.skin_id = self.storage.data["selected_skin"]
+        self.bird.skin_id = self.storage.data["selected_skin"]
+        self.skin_buttons = self._build_skin_buttons()
 
     def _start_run(self):
         self.audio.play("click")
@@ -118,6 +165,10 @@ class Game:
 
     def _open_state(self, state):
         self.audio.play("click")
+        if state == SKINS:
+            self.skin_notice = ""
+            self.preview_bird.skin_id = self.storage.data["selected_skin"]
+            self.skin_buttons = self._build_skin_buttons()
         self.state = state
 
     @property
@@ -207,6 +258,12 @@ class Game:
             self.clouds.update(dt, 1.0)
             self.skyline.update(dt, 1.0)
             self.ground.update(1.0, dt)
+        elif self.state == SKINS:
+            self.sky.update(dt)
+            self.clouds.update(dt, 1.0)
+            self.skyline.update(dt, 1.0)
+            self.ground.update(1.0, dt)
+            self.preview_bird.hover(dt)
         elif self.state == GET_READY:
             self.bird.hover(dt)
             self.sky.update(dt)
@@ -381,6 +438,9 @@ class Game:
             self.draw_game(target)
             self.ground.draw(target)
             self.draw_paused(target)
+        elif self.state == SKINS:
+            self.ground.draw(target)
+            self.draw_skins(target)
         else:
             self.ground.draw(target)
             self.draw_text(
@@ -524,6 +584,24 @@ class Game:
             center=(WIDTH // 2, HEIGHT // 2 + 40),
         )
 
+    def draw_skins(self, surface=None):
+        """Render Skin Shop / Wardrobe overlay with live preview bird."""
+        surface = surface or self.screen
+        self.draw_text(surface, self.font_large, "BIRD SKINS", WHITE, center=(WIDTH // 2, 62))
+        self.draw_text(
+            surface,
+            self.font_small,
+            f"Coins: {self.storage.data['coins']}",
+            YELLOW,
+            center=(WIDTH // 2, 102),
+        )
+        self.preview_bird.draw(surface)
+        self.skin_buttons.draw(surface, self.font_small)
+        if self.skin_notice:
+            self.draw_text(
+                surface, self.font_small, self.skin_notice, YELLOW, center=(WIDTH // 2, PLAYABLE_HEIGHT - 26)
+            )
+
     def draw_paused(self, surface=None):
         """Render pause overlay."""
         surface = surface or self.screen
@@ -551,10 +629,14 @@ class Game:
             if event.type == pygame.MOUSEMOTION:
                 if self.state == MENU:
                     self.menu_buttons.handle_mouse_move(event.pos)
+                elif self.state == SKINS:
+                    self.skin_buttons.handle_mouse_move(event.pos)
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if self.state == MENU:
                     self.menu_buttons.handle_click(event.pos)
+                elif self.state == SKINS:
+                    self.skin_buttons.handle_click(event.pos)
                 elif self.state == GET_READY:
                     self.state = PLAYING
                     self.trigger_flap()
@@ -566,7 +648,7 @@ class Game:
 
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
-                    if self.state in (5, 6, 7):
+                    if self.state in (SKINS, SETTINGS, STATS):
                         self.state = MENU
                         continue
                     return False
@@ -593,6 +675,13 @@ class Game:
                     elif event.key == pygame.K_3:
                         self.set_difficulty("hard")
                         self.play_sound("click")
+                elif self.state == SKINS:
+                    if event.key == pygame.K_UP:
+                        self.skin_buttons.move_focus(-1)
+                    elif event.key == pygame.K_DOWN:
+                        self.skin_buttons.move_focus(1)
+                    elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                        self.skin_buttons.activate_focused()
                 elif self.state == GET_READY:
                     if event.key in flap_keys:
                         self.state = PLAYING
