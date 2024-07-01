@@ -71,6 +71,7 @@ class Game:
         self.popups = []
         self.menu_buttons = self._build_menu_buttons()
         self.skin_buttons = self._build_skin_buttons()
+        self.settings_buttons = self._build_settings_buttons()
         self.skin_notice = ""
         self.preview_bird = Bird(WIDTH // 2 - 16, 132, size=32)
         self.reset_game()
@@ -163,12 +164,90 @@ class Game:
         self.audio.play("click")
         self.cycle_difficulty()
 
+    def _build_settings_buttons(self):
+        """Construct interactive Settings buttons."""
+        bw, bh = 320, 42
+        bx = WIDTH // 2 - bw // 2
+        start_y = 165
+        s = self.storage.data["settings"]
+        sound_lbl = "Sound: MUTED" if self.audio.muted else "Sound: ON"
+        vol_lbl = f"Volume: {int(round(self.audio.volume * 100))}%"
+        fx_lbl = f"Visual Effects: {'ON' if s.get('effects', True) else 'OFF'}"
+        hb_lbl = f"Hitbox Overlay (H): {'ON' if s.get('show_hitboxes', False) else 'OFF'}"
+        return ButtonGroup(
+            [
+                UIButton(
+                    (bx, start_y, bw, bh),
+                    f"Difficulty: {self.diff_cfg['label']}",
+                    lambda: self._settings_cycle_difficulty(),
+                ),
+                UIButton(
+                    (bx, start_y + 52, bw, bh),
+                    sound_lbl,
+                    lambda: self._settings_toggle_mute(),
+                ),
+                UIButton(
+                    (bx, start_y + 104, bw, bh),
+                    vol_lbl,
+                    lambda: self._settings_cycle_volume(),
+                ),
+                UIButton(
+                    (bx, start_y + 156, bw, bh),
+                    fx_lbl,
+                    lambda: self._settings_toggle_bool("effects"),
+                ),
+                UIButton(
+                    (bx, start_y + 208, bw, bh),
+                    hb_lbl,
+                    lambda: self._settings_toggle_bool("show_hitboxes"),
+                ),
+                UIButton(
+                    (bx, start_y + 266, bw, bh),
+                    "Back to Menu",
+                    lambda: self._open_state(MENU),
+                    bg_color=(85, 58, 62),
+                    hover_color=(128, 78, 84),
+                ),
+            ]
+        )
+
+    def _settings_cycle_difficulty(self):
+        self.audio.play("click")
+        self.cycle_difficulty()
+        self.settings_buttons = self._build_settings_buttons()
+
+    def _settings_toggle_mute(self):
+        muted = self.audio.toggle_mute()
+        self.storage.data["settings"]["muted"] = muted
+        self.storage.save()
+        self.audio.play("click")
+        self.settings_buttons = self._build_settings_buttons()
+
+    def _settings_cycle_volume(self):
+        steps = [0.25, 0.5, 0.75, 1.0]
+        cur = self.audio.volume
+        nxt = next((v for v in steps if v > cur + 0.05), steps[0])
+        self.audio.set_volume(nxt)
+        self.storage.data["settings"]["volume"] = nxt
+        self.storage.save()
+        self.audio.play("click")
+        self.settings_buttons = self._build_settings_buttons()
+
+    def _settings_toggle_bool(self, key):
+        s = self.storage.data["settings"]
+        s[key] = not s.get(key, False)
+        self.storage.save()
+        self.audio.play("click")
+        self.settings_buttons = self._build_settings_buttons()
+
     def _open_state(self, state):
         self.audio.play("click")
         if state == SKINS:
             self.skin_notice = ""
             self.preview_bird.skin_id = self.storage.data["selected_skin"]
             self.skin_buttons = self._build_skin_buttons()
+        elif state == SETTINGS:
+            self.settings_buttons = self._build_settings_buttons()
         self.state = state
 
     @property
@@ -264,6 +343,11 @@ class Game:
             self.skyline.update(dt, 1.0)
             self.ground.update(1.0, dt)
             self.preview_bird.hover(dt)
+        elif self.state == SETTINGS:
+            self.sky.update(dt)
+            self.clouds.update(dt, 1.0)
+            self.skyline.update(dt, 1.0)
+            self.ground.update(1.0, dt)
         elif self.state == GET_READY:
             self.bird.hover(dt)
             self.sky.update(dt)
@@ -441,6 +525,9 @@ class Game:
         elif self.state == SKINS:
             self.ground.draw(target)
             self.draw_skins(target)
+        elif self.state == SETTINGS:
+            self.ground.draw(target)
+            self.draw_settings(target)
         else:
             self.ground.draw(target)
             self.draw_text(
@@ -456,7 +543,7 @@ class Game:
         self.screen.fill((0, 0, 0))
         self.screen.blit(target, (ox, oy))
 
-        if self.flash_alpha > 0.0:
+        if self.flash_alpha > 0.0 and self.storage.data["settings"].get("effects", True):
             flash = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
             flash.fill((255, 255, 255, int(self.flash_alpha)))
             self.screen.blit(flash, (0, 0))
@@ -510,9 +597,15 @@ class Game:
             coin.draw(surface)
         self.powerups.draw_pickups(surface, self.font_small)
 
-        self.particles.draw(surface)
+        if self.storage.data["settings"].get("effects", True):
+            self.particles.draw(surface)
         if self.invuln_timer <= 0.0 or int(self.invuln_timer * 15) % 2 == 0:
             self.bird.draw(surface)
+        if self.storage.data["settings"].get("show_hitboxes", False):
+            pygame.draw.rect(surface, (255, 60, 60), self.bird.hitbox, 1)
+            for pipe in self.pipes:
+                pygame.draw.rect(surface, (255, 220, 40), pipe.top_rect, 1)
+                pygame.draw.rect(surface, (255, 220, 40), pipe.bottom_rect, 1)
         if self.powerups.has_shield:
             center = (
                 int(self.bird.x + self.bird.size // 2),
@@ -602,6 +695,12 @@ class Game:
                 surface, self.font_small, self.skin_notice, YELLOW, center=(WIDTH // 2, PLAYABLE_HEIGHT - 26)
             )
 
+    def draw_settings(self, surface=None):
+        """Render interactive Settings menu."""
+        surface = surface or self.screen
+        self.draw_text(surface, self.font_large, "SETTINGS", WHITE, center=(WIDTH // 2, 92))
+        self.settings_buttons.draw(surface, self.font_small)
+
     def draw_paused(self, surface=None):
         """Render pause overlay."""
         surface = surface or self.screen
@@ -631,12 +730,16 @@ class Game:
                     self.menu_buttons.handle_mouse_move(event.pos)
                 elif self.state == SKINS:
                     self.skin_buttons.handle_mouse_move(event.pos)
+                elif self.state == SETTINGS:
+                    self.settings_buttons.handle_mouse_move(event.pos)
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if self.state == MENU:
                     self.menu_buttons.handle_click(event.pos)
                 elif self.state == SKINS:
                     self.skin_buttons.handle_click(event.pos)
+                elif self.state == SETTINGS:
+                    self.settings_buttons.handle_click(event.pos)
                 elif self.state == GET_READY:
                     self.state = PLAYING
                     self.trigger_flap()
@@ -653,7 +756,13 @@ class Game:
                         continue
                     return False
                 if event.key == pygame.K_m:
-                    self.audio.toggle_mute()
+                    muted = self.audio.toggle_mute()
+                    self.storage.data["settings"]["muted"] = muted
+                    self.storage.save()
+                    if self.state == SETTINGS:
+                        self.settings_buttons = self._build_settings_buttons()
+                if event.key == pygame.K_h:
+                    self._settings_toggle_bool("show_hitboxes")
 
                 if self.state == MENU:
                     if event.key == pygame.K_UP:
@@ -682,6 +791,13 @@ class Game:
                         self.skin_buttons.move_focus(1)
                     elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
                         self.skin_buttons.activate_focused()
+                elif self.state == SETTINGS:
+                    if event.key == pygame.K_UP:
+                        self.settings_buttons.move_focus(-1)
+                    elif event.key == pygame.K_DOWN:
+                        self.settings_buttons.move_focus(1)
+                    elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                        self.settings_buttons.activate_focused()
                 elif self.state == GET_READY:
                     if event.key in flap_keys:
                         self.state = PLAYING
