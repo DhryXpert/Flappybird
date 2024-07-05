@@ -72,6 +72,7 @@ class Game:
         self.menu_buttons = self._build_menu_buttons()
         self.skin_buttons = self._build_skin_buttons()
         self.settings_buttons = self._build_settings_buttons()
+        self.pause_buttons = self._build_pause_buttons()
         self.skin_notice = ""
         self.preview_bird = Bird(WIDTH // 2 - 16, 132, size=32)
         self.reset_game()
@@ -240,6 +241,39 @@ class Game:
         self.audio.play("click")
         self.settings_buttons = self._build_settings_buttons()
 
+    def _build_pause_buttons(self):
+        """Construct interactive Pause overlay buttons."""
+        bw, bh = 220, 42
+        bx = WIDTH // 2 - bw // 2
+        return ButtonGroup(
+            [
+                UIButton(
+                    (bx, 250, bw, bh),
+                    "Resume",
+                    lambda: self._begin_resume_countdown(),
+                    bg_color=(46, 148, 72),
+                    hover_color=(64, 184, 94),
+                ),
+                UIButton(
+                    (bx, 304, bw, bh),
+                    "Restart",
+                    lambda: self._start_run(),
+                ),
+                UIButton(
+                    (bx, 358, bw, bh),
+                    "Main Menu",
+                    lambda: self._open_state(MENU),
+                    bg_color=(85, 58, 62),
+                    hover_color=(128, 78, 84),
+                ),
+            ]
+        )
+
+    def _begin_resume_countdown(self):
+        self.audio.play("click")
+        self.resume_countdown = 2.4
+        self.state = PLAYING
+
     def _open_state(self, state):
         self.audio.play("click")
         if state == SKINS:
@@ -303,6 +337,7 @@ class Game:
         self.flash_alpha = 0.0
         self.score_pop_timer = 0.0
         self.invuln_timer = 0.0
+        self.resume_countdown = 0.0
 
     def load_high_score(self):
         """Read saved high score for the active difficulty."""
@@ -355,6 +390,9 @@ class Game:
             self.skyline.update(dt, 1.0)
             self.ground.update(1.0, dt)
         elif self.state == PLAYING:
+            if self.resume_countdown > 0.0:
+                self.resume_countdown = max(0.0, self.resume_countdown - dt)
+                return
             self.bird.update(dt)
             self.particles.update(dt)
             self.score_pop_timer = max(0.0, self.score_pop_timer - dt)
@@ -639,6 +677,16 @@ class Game:
             topleft=(12, 40),
         )
         self.powerups.draw_hud(surface, self.font_small, x=12, y=72)
+        if self.resume_countdown > 0.0:
+            count_val = max(1, min(3, int(self.resume_countdown / 0.8) + 1))
+            self.draw_text(
+                surface,
+                self.font_large,
+                str(count_val),
+                YELLOW,
+                center=(WIDTH // 2, HEIGHT // 2),
+                scale=1.35,
+            )
 
     def draw_game_over(self, surface=None):
         """Render Game Over summary and restart instructions."""
@@ -702,12 +750,13 @@ class Game:
         self.settings_buttons.draw(surface, self.font_small)
 
     def draw_paused(self, surface=None):
-        """Render pause overlay."""
+        """Render semi-transparent pause overlay with action buttons."""
         surface = surface or self.screen
-        self.draw_text(surface, self.font_large, "PAUSED", WHITE, center=(WIDTH // 2, HEIGHT // 2))
-        self.draw_text(
-            surface, self.font_small, "Press P to resume", WHITE, center=(WIDTH // 2, HEIGHT // 2 + 50)
-        )
+        dim = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        dim.fill((12, 16, 26, 130))
+        surface.blit(dim, (0, 0))
+        self.draw_text(surface, self.font_large, "PAUSED", WHITE, center=(WIDTH // 2, 185))
+        self.pause_buttons.draw(surface, self.font_small)
 
     def trigger_flap(self):
         """Make the bird flap, emit feather puffs, and play the flap sound."""
@@ -732,6 +781,8 @@ class Game:
                     self.skin_buttons.handle_mouse_move(event.pos)
                 elif self.state == SETTINGS:
                     self.settings_buttons.handle_mouse_move(event.pos)
+                elif self.state == PAUSED:
+                    self.pause_buttons.handle_mouse_move(event.pos)
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if self.state == MENU:
@@ -740,10 +791,12 @@ class Game:
                     self.skin_buttons.handle_click(event.pos)
                 elif self.state == SETTINGS:
                     self.settings_buttons.handle_click(event.pos)
+                elif self.state == PAUSED:
+                    self.pause_buttons.handle_click(event.pos)
                 elif self.state == GET_READY:
                     self.state = PLAYING
                     self.trigger_flap()
-                elif self.state == PLAYING:
+                elif self.state == PLAYING and self.resume_countdown <= 0.0:
                     self.trigger_flap()
                 elif self.state == GAME_OVER:
                     self.reset_game()
@@ -803,13 +856,19 @@ class Game:
                         self.state = PLAYING
                         self.trigger_flap()
                 elif self.state == PLAYING:
-                    if event.key in flap_keys:
+                    if event.key in flap_keys and self.resume_countdown <= 0.0:
                         self.trigger_flap()
                     elif event.key == pygame.K_p:
                         self.state = PAUSED
                 elif self.state == PAUSED:
                     if event.key == pygame.K_p:
-                        self.state = PLAYING
+                        self._begin_resume_countdown()
+                    elif event.key == pygame.K_UP:
+                        self.pause_buttons.move_focus(-1)
+                    elif event.key == pygame.K_DOWN:
+                        self.pause_buttons.move_focus(1)
+                    elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                        self.pause_buttons.activate_focused()
                 elif self.state == GAME_OVER:
                     if event.key == pygame.K_r:
                         self.reset_game()
