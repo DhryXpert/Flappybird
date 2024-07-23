@@ -5,6 +5,7 @@ import sys
 
 import pygame
 
+from flappybird.achievements import draw_medal, get_medal
 from flappybird.audio import SoundManager
 from flappybird.background import CloudLayer, ParallaxSkyline, SkyCycle
 from flappybird.config import (
@@ -689,26 +690,47 @@ class Game:
             )
 
     def draw_game_over(self, surface=None):
-        """Render Game Over summary and restart instructions."""
+        """Render Game Over summary card, earned medal, and restart instructions."""
         surface = surface or self.screen
-        self.draw_text(surface, self.font_large, "GAME OVER", RED, center=(WIDTH // 2, HEIGHT // 3))
         self.draw_text(
-            surface, self.font_medium, f"Final Score: {self.score}", WHITE, center=(WIDTH // 2, HEIGHT // 2)
+            surface, self.font_large, "GAME OVER", RED, center=(WIDTH // 2, 145)
+        )
+        card = pygame.Rect(WIDTH // 2 - 190, 195, 380, 175)
+        pygame.draw.rect(surface, (34, 44, 62), card, border_radius=12)
+        pygame.draw.rect(surface, (215, 225, 240), card, 2, border_radius=12)
+
+        medal = get_medal(self.score)
+        draw_medal(surface, medal, (card.x + 76, card.y + 88), self.font_medium)
+        medal_label = f"{medal['name']} Medal" if medal else "No Medal"
+        self.draw_text(
+            surface, self.font_small, medal_label, YELLOW, center=(card.x + 76, card.y + 142)
         )
 
-        if self.is_new_record and self.score > 0:
-            record_label = "NEW RECORD!"
-        else:
-            record_label = f"High Score: {self.high_score}"
         self.draw_text(
-            surface, self.font_medium, record_label, YELLOW, center=(WIDTH // 2, HEIGHT // 2 + 50)
+            surface,
+            self.font_medium,
+            f"Score: {self.score}",
+            WHITE,
+            topleft=(card.x + 150, card.y + 38),
+        )
+        record_label = (
+            "NEW RECORD!"
+            if (self.is_new_record and self.score > 0)
+            else f"Best: {self.high_score}"
+        )
+        self.draw_text(
+            surface,
+            self.font_medium,
+            record_label,
+            YELLOW,
+            topleft=(card.x + 150, card.y + 86),
         )
         self.draw_text(
             surface,
             self.font_small,
             "Press R to restart or SPACE for menu",
             WHITE,
-            center=(WIDTH // 2, HEIGHT * 3 // 4),
+            center=(WIDTH // 2, 420),
         )
 
     def draw_get_ready(self, surface=None):
