@@ -5,7 +5,7 @@ import sys
 
 import pygame
 
-from flappybird.achievements import draw_medal, get_medal
+from flappybird.achievements import draw_medal, evaluate_achievements, get_medal
 from flappybird.audio import SoundManager
 from flappybird.background import CloudLayer, ParallaxSkyline, SkyCycle
 from flappybird.config import (
@@ -331,6 +331,7 @@ class Game:
         self.run_coins = 0
         self.shields_used = 0
         self.is_new_record = False
+        self.newly_unlocked = []
         self.high_score = self.load_high_score()
         self.frame_count = 0
         self.game_speed = 1.0
@@ -345,7 +346,7 @@ class Game:
         return self.storage.get_high_score(self.difficulty)
 
     def save_high_score(self):
-        """Persist current progression and high score."""
+        """Persist current progression, high score, and newly earned achievements."""
         self.is_new_record = self.storage.record_run(
             self.difficulty,
             self.score,
@@ -353,6 +354,16 @@ class Game:
             self.run_coins,
             self.shields_used,
         )
+        self.newly_unlocked = evaluate_achievements(
+            self.storage.data,
+            {
+                "score": self.score,
+                "pipes_passed": self.pipes_passed,
+                "difficulty": self.difficulty,
+            },
+        )
+        if self.newly_unlocked:
+            self.storage.save()
         self.high_score = self.storage.get_high_score(self.difficulty)
 
     def create_pipe(self):

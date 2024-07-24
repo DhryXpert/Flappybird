@@ -40,3 +40,56 @@ def draw_medal(surface, medal, center, font):
     pygame.draw.circle(surface, medal["rim"], (cx, cy), 26, 3)
     glyph = font.render(medal["name"][0], True, (30, 32, 38))
     surface.blit(glyph, glyph.get_rect(center=(cx, cy)))
+
+
+ACHIEVEMENTS = [
+    {
+        "id": "first_flight",
+        "title": "First Flight",
+        "desc": "Clear your first pipe",
+        "check": lambda data, run: data["stats"]["pipes_passed"] >= 1,
+    },
+    {
+        "id": "bronze_ace",
+        "title": "Bronze Ace",
+        "desc": "Reach a score of 10 in a run",
+        "check": lambda data, run: run["score"] >= 10,
+    },
+    {
+        "id": "coin_hunter",
+        "title": "Coin Hunter",
+        "desc": "Collect 10 lifetime coins",
+        "check": lambda data, run: data["stats"]["coins_collected"] >= 10,
+    },
+    {
+        "id": "shield_survivor",
+        "title": "Close Call",
+        "desc": "Survive a crash with a Shield",
+        "check": lambda data, run: data["stats"]["shields_used"] >= 1,
+    },
+    {
+        "id": "hard_hero",
+        "title": "Hard Mode Hero",
+        "desc": "Score 10+ on Hard difficulty",
+        "check": lambda data, run: run["difficulty"] == "hard" and run["score"] >= 10,
+    },
+    {
+        "id": "gold_legend",
+        "title": "Golden Wings",
+        "desc": "Score 50+ in a single run",
+        "check": lambda data, run: run["score"] >= 50,
+    },
+]
+
+
+def evaluate_achievements(storage_data, run_summary):
+    """Unlock any newly met achievements on storage_data and return their defs."""
+    unlocked = storage_data.setdefault("achievements", [])
+    newly_unlocked = []
+    for ach in ACHIEVEMENTS:
+        if ach["id"] in unlocked:
+            continue
+        if ach["check"](storage_data, run_summary):
+            unlocked.append(ach["id"])
+            newly_unlocked.append(ach)
+    return newly_unlocked
