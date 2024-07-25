@@ -93,3 +93,41 @@ def evaluate_achievements(storage_data, run_summary):
             unlocked.append(ach["id"])
             newly_unlocked.append(ach)
     return newly_unlocked
+
+
+class AchievementToast:
+    """Slide-in banner displaying a newly unlocked achievement."""
+
+    def __init__(self, title, desc, duration=3.0):
+        self.title = title
+        self.desc = desc
+        self.duration = duration
+        self.age = 0.0
+
+    @property
+    def alive(self):
+        return self.age < self.duration
+
+    def update(self, dt):
+        self.age += dt
+
+    def draw(self, surface, font_small, width=800):
+        if not self.alive:
+            return
+        # Slide in for first 0.25s, hold, slide out for last 0.25s
+        if self.age < 0.25:
+            t = self.age / 0.25
+        elif self.age > self.duration - 0.25:
+            t = max(0.0, (self.duration - self.age) / 0.25)
+        else:
+            t = 1.0
+        box_w, box_h = 260, 56
+        x = width - int((box_w + 16) * t)
+        y = 14
+        rect = pygame.Rect(x, y, box_w, box_h)
+        pygame.draw.rect(surface, (30, 42, 62), rect, border_radius=8)
+        pygame.draw.rect(surface, (255, 212, 54), rect, 2, border_radius=8)
+        head = font_small.render(f"UNLOCKED: {self.title}", True, (255, 212, 54))
+        sub = font_small.render(self.desc, True, (235, 240, 248))
+        surface.blit(head, (x + 10, y + 6))
+        surface.blit(sub, (x + 10, y + 30))

@@ -5,7 +5,12 @@ import sys
 
 import pygame
 
-from flappybird.achievements import draw_medal, evaluate_achievements, get_medal
+from flappybird.achievements import (
+    AchievementToast,
+    draw_medal,
+    evaluate_achievements,
+    get_medal,
+)
 from flappybird.audio import SoundManager
 from flappybird.background import CloudLayer, ParallaxSkyline, SkyCycle
 from flappybird.config import (
@@ -74,6 +79,7 @@ class Game:
         self.skin_buttons = self._build_skin_buttons()
         self.settings_buttons = self._build_settings_buttons()
         self.pause_buttons = self._build_pause_buttons()
+        self.toasts = []
         self.skin_notice = ""
         self.preview_bird = Bird(WIDTH // 2 - 16, 132, size=32)
         self.reset_game()
@@ -363,6 +369,8 @@ class Game:
             },
         )
         if self.newly_unlocked:
+            for ach in self.newly_unlocked:
+                self.toasts.append(AchievementToast(ach["title"], ach["desc"]))
             self.storage.save()
         self.high_score = self.storage.get_high_score(self.difficulty)
 
@@ -531,6 +539,9 @@ class Game:
             self.particles.update(dt)
             self.shake_timer = max(0.0, self.shake_timer - dt)
             self.flash_alpha = max(0.0, self.flash_alpha - dt * 520.0)
+        for toast in self.toasts:
+            toast.update(dt)
+        self.toasts = [t for t in self.toasts if t.alive]
 
     def check_collision(self):
         """Return True if the bird hits screen boundaries, ground, or any pipe."""
@@ -597,6 +608,9 @@ class Game:
             flash = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
             flash.fill((255, 255, 255, int(self.flash_alpha)))
             self.screen.blit(flash, (0, 0))
+
+        if self.toasts:
+            self.toasts[0].draw(self.screen, self.font_small, width=WIDTH)
 
         pygame.display.flip()
 
