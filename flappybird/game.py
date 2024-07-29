@@ -6,6 +6,7 @@ import sys
 import pygame
 
 from flappybird.achievements import (
+    ACHIEVEMENTS,
     AchievementToast,
     draw_medal,
     evaluate_achievements,
@@ -79,6 +80,17 @@ class Game:
         self.skin_buttons = self._build_skin_buttons()
         self.settings_buttons = self._build_settings_buttons()
         self.pause_buttons = self._build_pause_buttons()
+        self.stats_buttons = ButtonGroup(
+            [
+                UIButton(
+                    (WIDTH // 2 - 110, PLAYABLE_HEIGHT - 64, 220, 42),
+                    "Back to Menu",
+                    lambda: self._open_state(MENU),
+                    bg_color=(85, 58, 62),
+                    hover_color=(128, 78, 84),
+                )
+            ]
+        )
         self.toasts = []
         self.skin_notice = ""
         self.preview_bird = Bird(WIDTH // 2 - 16, 132, size=32)
@@ -403,6 +415,11 @@ class Game:
             self.clouds.update(dt, 1.0)
             self.skyline.update(dt, 1.0)
             self.ground.update(1.0, dt)
+        elif self.state == STATS:
+            self.sky.update(dt)
+            self.clouds.update(dt, 1.0)
+            self.skyline.update(dt, 1.0)
+            self.ground.update(1.0, dt)
         elif self.state == GET_READY:
             self.bird.hover(dt)
             self.sky.update(dt)
@@ -589,6 +606,9 @@ class Game:
         elif self.state == SETTINGS:
             self.ground.draw(target)
             self.draw_settings(target)
+        elif self.state == STATS:
+            self.ground.draw(target)
+            self.draw_stats(target)
         else:
             self.ground.draw(target)
             self.draw_text(
@@ -796,6 +816,52 @@ class Game:
         self.draw_text(surface, self.font_large, "SETTINGS", WHITE, center=(WIDTH // 2, 92))
         self.settings_buttons.draw(surface, self.font_small)
 
+    def draw_stats(self, surface=None):
+        """Render Lifetime Stats, per-mode high scores, and unlocked badges."""
+        surface = surface or self.screen
+        self.draw_text(surface, self.font_large, "STATS & MEDALS", WHITE, center=(WIDTH // 2, 56))
+        panel = pygame.Rect(70, 96, WIDTH - 140, 355)
+        pygame.draw.rect(surface, (28, 36, 52), panel, border_radius=12)
+        pygame.draw.rect(surface, (195, 210, 230), panel, 2, border_radius=12)
+
+        hs = self.storage.data["high_scores"]
+        st = self.storage.data["stats"]
+        left_lines = [
+            f"Easy Best: {hs.get('easy', 0)}",
+            f"Normal Best: {hs.get('normal', 0)}",
+            f"Hard Best: {hs.get('hard', 0)}",
+            f"Games Played: {st.get('games_played', 0)}",
+            f"Total Pipes: {st.get('pipes_passed', 0)}",
+            f"Total Coins: {st.get('coins_collected', 0)}",
+            f"Best Streak: {st.get('best_streak', 0)}",
+        ]
+        for i, line in enumerate(left_lines):
+            self.draw_text(
+                surface, self.font_small, line, WHITE, topleft=(panel.x + 24, panel.y + 22 + i * 40)
+            )
+
+        unlocked = set(self.storage.data.get("achievements", []))
+        self.draw_text(
+            surface,
+            self.font_small,
+            f"Achievements ({len(unlocked)}/{len(ACHIEVEMENTS)})",
+            YELLOW,
+            topleft=(panel.x + 280, panel.y + 22),
+        )
+        for idx, ach in enumerate(ACHIEVEMENTS):
+            done = ach["id"] in unlocked
+            mark = "[X]" if done else "[ ]"
+            color = (125, 235, 140) if done else (150, 160, 175)
+            self.draw_text(
+                surface,
+                self.font_small,
+                f"{mark} {ach['title']}",
+                color,
+                topleft=(panel.x + 280, panel.y + 64 + idx * 42),
+            )
+
+        self.stats_buttons.draw(surface, self.font_small)
+
     def draw_paused(self, surface=None):
         """Render semi-transparent pause overlay with action buttons."""
         surface = surface or self.screen
@@ -830,6 +896,8 @@ class Game:
                     self.settings_buttons.handle_mouse_move(event.pos)
                 elif self.state == PAUSED:
                     self.pause_buttons.handle_mouse_move(event.pos)
+                elif self.state == STATS:
+                    self.stats_buttons.handle_mouse_move(event.pos)
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if self.state == MENU:
@@ -840,6 +908,8 @@ class Game:
                     self.settings_buttons.handle_click(event.pos)
                 elif self.state == PAUSED:
                     self.pause_buttons.handle_click(event.pos)
+                elif self.state == STATS:
+                    self.stats_buttons.handle_click(event.pos)
                 elif self.state == GET_READY:
                     self.state = PLAYING
                     self.trigger_flap()
@@ -898,6 +968,9 @@ class Game:
                         self.settings_buttons.move_focus(1)
                     elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
                         self.settings_buttons.activate_focused()
+                elif self.state == STATS:
+                    if event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                        self.stats_buttons.activate_focused()
                 elif self.state == GET_READY:
                     if event.key in flap_keys:
                         self.state = PLAYING
