@@ -50,7 +50,7 @@ from flappybird.ui import ButtonGroup, UIButton
 class Game:
     """Main game state controller and Pygame render loop."""
 
-    def __init__(self, muted=None, difficulty=None, save_path=SAVE_DATA_FILE):
+    def __init__(self, muted=None, difficulty=None, save_path=SAVE_DATA_FILE, seed=None):
         if not pygame.get_init():
             pygame.init()
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -61,6 +61,8 @@ class Game:
         self.font_medium = pygame.font.SysFont("Arial", 32)
         self.font_small = pygame.font.SysFont("Arial", 24)
 
+        self.seed = seed
+        self.rng = random.Random(seed)
         self.storage = SaveStorage(path=save_path)
         settings = self.storage.data["settings"]
         chosen_diff = difficulty or settings.get("difficulty", "normal")
@@ -330,6 +332,7 @@ class Game:
 
     def reset_game(self):
         """Reset per-run gameplay entities and counters."""
+        self.rng = random.Random(self.seed)
         cfg = self.diff_cfg
         self.bird = Bird(
             100,
@@ -391,10 +394,10 @@ class Game:
         cfg = self.diff_cfg
         gap = cfg["pipe_gap"]
         max_top = max(120, PLAYABLE_HEIGHT - gap - 80)
-        height = random.randint(80, max_top)
+        height = self.rng.randint(80, max_top)
         move_speed = 0.0
-        if self.score >= 8 and random.random() < min(0.65, 0.25 + (self.score - 8) * 0.02):
-            move_speed = random.uniform(0.6, 1.35)
+        if self.score >= 8 and self.rng.random() < min(0.65, 0.25 + (self.score - 8) * 0.02):
+            move_speed = self.rng.uniform(0.6, 1.35)
         return Pipe(WIDTH, height, gap=gap, base_speed=cfg["pipe_speed"], move_speed=move_speed)
 
     def update(self, dt=1.0 / FPS):
@@ -446,7 +449,7 @@ class Game:
                 pipe = self.create_pipe()
                 self.pipes.append(pipe)
                 gap_center_y = pipe.height + pipe.gap // 2
-                if random.random() < 0.45:
+                if self.rng.random() < 0.45:
                     coin_x = pipe.x + PIPE_WIDTH // 2
                     self.coins.append(
                         Coin(coin_x, gap_center_y, base_speed=self.diff_cfg["pipe_speed"])
@@ -456,6 +459,7 @@ class Game:
                         pipe.x + PIPE_WIDTH // 2,
                         gap_center_y,
                         base_speed=self.diff_cfg["pipe_speed"],
+                        rng=self.rng,
                     )
 
             for pipe in self.pipes[:]:

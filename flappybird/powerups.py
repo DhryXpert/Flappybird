@@ -89,10 +89,11 @@ class PowerUpManager:
         self.has_shield = False
         self.timers.clear()
 
-    def maybe_spawn(self, x, y, base_speed=PIPE_SPEED, chance=0.18):
+    def maybe_spawn(self, x, y, base_speed=PIPE_SPEED, chance=0.18, rng=None):
         """Occasionally spawn a random power-up at the given coordinates."""
-        if random.random() < chance:
-            kind = random.choice(list(POWERUP_DEFS.keys()))
+        rand = rng or random
+        if rand.random() < chance:
+            kind = rand.choice(list(POWERUP_DEFS.keys()))
             self.pickups.append(PowerUp(x, y, kind=kind, base_speed=base_speed))
 
     def activate(self, kind):
