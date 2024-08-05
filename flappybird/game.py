@@ -63,6 +63,7 @@ class Game:
 
         self.seed = seed
         self.rng = random.Random(seed)
+        self.practice_mode = False
         self.storage = SaveStorage(path=save_path)
         settings = self.storage.data["settings"]
         chosen_diff = difficulty or settings.get("difficulty", "normal")
@@ -188,14 +189,15 @@ class Game:
 
     def _build_settings_buttons(self):
         """Construct interactive Settings buttons."""
-        bw, bh = 320, 42
+        bw, bh = 320, 40
         bx = WIDTH // 2 - bw // 2
-        start_y = 165
+        start_y = 148
         s = self.storage.data["settings"]
         sound_lbl = "Sound: MUTED" if self.audio.muted else "Sound: ON"
         vol_lbl = f"Volume: {int(round(self.audio.volume * 100))}%"
         fx_lbl = f"Visual Effects: {'ON' if s.get('effects', True) else 'OFF'}"
         hb_lbl = f"Hitbox Overlay (H): {'ON' if s.get('show_hitboxes', False) else 'OFF'}"
+        pr_lbl = f"Practice Mode (C): {'ON' if self.practice_mode else 'OFF'}"
         return ButtonGroup(
             [
                 UIButton(
@@ -204,27 +206,32 @@ class Game:
                     lambda: self._settings_cycle_difficulty(),
                 ),
                 UIButton(
-                    (bx, start_y + 52, bw, bh),
+                    (bx, start_y + 46, bw, bh),
                     sound_lbl,
                     lambda: self._settings_toggle_mute(),
                 ),
                 UIButton(
-                    (bx, start_y + 104, bw, bh),
+                    (bx, start_y + 92, bw, bh),
                     vol_lbl,
                     lambda: self._settings_cycle_volume(),
                 ),
                 UIButton(
-                    (bx, start_y + 156, bw, bh),
+                    (bx, start_y + 138, bw, bh),
                     fx_lbl,
                     lambda: self._settings_toggle_bool("effects"),
                 ),
                 UIButton(
-                    (bx, start_y + 208, bw, bh),
+                    (bx, start_y + 184, bw, bh),
                     hb_lbl,
                     lambda: self._settings_toggle_bool("show_hitboxes"),
                 ),
                 UIButton(
-                    (bx, start_y + 266, bw, bh),
+                    (bx, start_y + 230, bw, bh),
+                    pr_lbl,
+                    lambda: self.toggle_practice_mode(),
+                ),
+                UIButton(
+                    (bx, start_y + 282, bw, bh),
                     "Back to Menu",
                     lambda: self._open_state(MENU),
                     bg_color=(85, 58, 62),
@@ -232,6 +239,13 @@ class Game:
                 ),
             ]
         )
+
+    def toggle_practice_mode(self):
+        """Toggle non-lethal Practice / Chill mode."""
+        self.practice_mode = not self.practice_mode
+        self.audio.play("click")
+        self.settings_buttons = self._build_settings_buttons()
+        return self.practice_mode
 
     def _settings_cycle_difficulty(self):
         self.audio.play("click")
@@ -366,8 +380,29 @@ class Game:
         """Read saved high score for the active difficulty."""
         return self.storage.get_high_score(self.difficulty)
 
+    def _bounce_off_collision(self, label, color, invuln_secs=1.2):
+        """Recover from a collision safely (shared by Shield and Practice mode)."""
+        self.invuln_timer = invuln_secs
+        self.shake_timer = 0.14
+        if self.bird.hitbox.bottom >= PLAYABLE_HEIGHT:
+            self.bird.y = PLAYABLE_HEIGHT - self.bird.size - 8
+            self.bird.velocity = self.diff_cfg["flap_strength"] * 0.75
+        elif self.bird.hitbox.top <= 0:
+            self.bird.y = 8.0
+            self.bird.velocity = 2.0
+        self.particles.emit_burst(
+            self.bird.x + self.bird.size // 2,
+            self.bird.y + self.bird.size // 2,
+            color=color,
+            count=14,
+        )
+        self.popups.append(ScorePopup(self.bird.x, self.bird.y - 16, label, color))
+        self.play_sound("shield_break")
+
     def save_high_score(self):
         """Persist current progression, high score, and newly earned achievements."""
+        if self.practice_mode:
+            return
         self.is_new_record = self.storage.record_run(
             self.difficulty,
             self.score,
@@ -523,24 +558,9 @@ class Game:
                 if self.powerups.has_shield:
                     self.powerups.has_shield = False
                     self.shields_used += 1
-                    self.invuln_timer = 1.2
-                    self.shake_timer = 0.14
-                    if self.bird.hitbox.bottom >= PLAYABLE_HEIGHT:
-                        self.bird.y = PLAYABLE_HEIGHT - self.bird.size - 8
-                        self.bird.velocity = self.diff_cfg["flap_strength"] * 0.75
-                    elif self.bird.hitbox.top <= 0:
-                        self.bird.y = 8.0
-                        self.bird.velocity = 2.0
-                    self.particles.emit_burst(
-                        self.bird.x + self.bird.size // 2,
-                        self.bird.y + self.bird.size // 2,
-                        color=(72, 202, 248),
-                        count=16,
-                    )
-                    self.popups.append(
-                        ScorePopup(self.bird.x, self.bird.y - 16, "SHIELD!", (72, 202, 248))
-                    )
-                    self.play_sound("shield_break")
+                    self._bounce_off_collision("SHIELD!", (72, 202, 248), invuln_secs=1.2)
+                elif self.practice_mode:
+                    self._bounce_off_collision("BOUNCE!", (140, 240, 175), invuln_secs=0.85)
                 else:
                     self.bird.alive = False
                     self.state = GAME_OVER
@@ -727,6 +747,10 @@ class Game:
             topleft=(12, 40),
         )
         self.powerups.draw_hud(surface, self.font_small, x=12, y=72)
+        if self.practice_mode:
+            self.draw_text(
+                surface, self.font_small, "PRACTICE", (140, 240, 175), topleft=(WIDTH - 120, 12)
+            )
         if self.resume_countdown > 0.0:
             count_val = max(1, min(3, int(self.resume_countdown / 0.8) + 1))
             self.draw_text(
@@ -937,6 +961,8 @@ class Game:
                         self.settings_buttons = self._build_settings_buttons()
                 if event.key == pygame.K_h:
                     self._settings_toggle_bool("show_hitboxes")
+                if event.key == pygame.K_c and self.state in (MENU, SETTINGS):
+                    self.toggle_practice_mode()
 
                 if self.state == MENU:
                     if event.key == pygame.K_UP:
