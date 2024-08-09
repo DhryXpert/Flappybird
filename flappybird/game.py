@@ -17,6 +17,7 @@ from flappybird.background import CloudLayer, ParallaxSkyline, SkyCycle
 from flappybird.config import (
     BIRD_SKINS,
     DIFFICULTIES,
+    FLAP_KEY_MAP,
     FPS,
     GAME_OVER,
     GET_READY,
@@ -198,6 +199,8 @@ class Game:
         fx_lbl = f"Visual Effects: {'ON' if s.get('effects', True) else 'OFF'}"
         hb_lbl = f"Hitbox Overlay (H): {'ON' if s.get('show_hitboxes', False) else 'OFF'}"
         pr_lbl = f"Practice Mode (C): {'ON' if self.practice_mode else 'OFF'}"
+        fk_id = s.get("flap_key", "all")
+        fk_lbl = f"Flap Key: {FLAP_KEY_MAP.get(fk_id, FLAP_KEY_MAP['all'])[0]}"
         return ButtonGroup(
             [
                 UIButton(
@@ -206,32 +209,37 @@ class Game:
                     lambda: self._settings_cycle_difficulty(),
                 ),
                 UIButton(
-                    (bx, start_y + 46, bw, bh),
+                    (bx, start_y + 44, bw, bh),
                     sound_lbl,
                     lambda: self._settings_toggle_mute(),
                 ),
                 UIButton(
-                    (bx, start_y + 92, bw, bh),
+                    (bx, start_y + 88, bw, bh),
                     vol_lbl,
                     lambda: self._settings_cycle_volume(),
                 ),
                 UIButton(
-                    (bx, start_y + 138, bw, bh),
+                    (bx, start_y + 132, bw, bh),
                     fx_lbl,
                     lambda: self._settings_toggle_bool("effects"),
                 ),
                 UIButton(
-                    (bx, start_y + 184, bw, bh),
+                    (bx, start_y + 176, bw, bh),
                     hb_lbl,
                     lambda: self._settings_toggle_bool("show_hitboxes"),
                 ),
                 UIButton(
-                    (bx, start_y + 230, bw, bh),
+                    (bx, start_y + 220, bw, bh),
                     pr_lbl,
                     lambda: self.toggle_practice_mode(),
                 ),
                 UIButton(
-                    (bx, start_y + 282, bw, bh),
+                    (bx, start_y + 264, bw, bh),
+                    fk_lbl,
+                    lambda: self.cycle_flap_key(),
+                ),
+                UIButton(
+                    (bx, start_y + 312, bw, bh),
                     "Back to Menu",
                     lambda: self._open_state(MENU),
                     bg_color=(85, 58, 62),
@@ -239,6 +247,24 @@ class Game:
                 ),
             ]
         )
+
+    def cycle_flap_key(self):
+        """Cycle through configurable flap key presets and persist."""
+        keys = list(FLAP_KEY_MAP.keys())
+        cur = self.storage.data["settings"].get("flap_key", "all")
+        if cur not in keys:
+            cur = "all"
+        nxt = keys[(keys.index(cur) + 1) % len(keys)]
+        self.storage.data["settings"]["flap_key"] = nxt
+        self.storage.save()
+        self.audio.play("click")
+        self.settings_buttons = self._build_settings_buttons()
+        return nxt
+
+    def get_flap_keys(self):
+        """Return tuple of pygame keycodes currently bound to Flap."""
+        cur = self.storage.data["settings"].get("flap_key", "all")
+        return FLAP_KEY_MAP.get(cur, FLAP_KEY_MAP["all"])[1]
 
     def toggle_practice_mode(self):
         """Toggle non-lethal Practice / Chill mode."""
@@ -910,7 +936,7 @@ class Game:
 
     def handle_events(self):
         """Process Pygame input events; return False to quit."""
-        flap_keys = (pygame.K_SPACE, pygame.K_UP, pygame.K_w)
+        flap_keys = self.get_flap_keys()
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return False

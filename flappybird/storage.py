@@ -26,7 +26,7 @@ DEFAULT_DATA = {
         "effects": True,
         "show_hitboxes": False,
         "high_contrast": False,
-        "flap_key": "space",
+        "flap_key": "all",
     },
 }
 

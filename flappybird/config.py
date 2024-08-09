@@ -23,6 +23,15 @@ BIRD_SIZE = 25
 HIGH_SCORE_FILE = "high_score.txt"
 SAVE_DATA_FILE = "save_data.json"
 
+# Configurable Flap Keybindings
+FLAP_KEY_MAP = {
+    "all": ("SPACE / UP / W", (32, 1073741906, 119)),
+    "space": ("SPACE", (32,)),
+    "up": ("UP ARROW", (1073741906,)),
+    "w": ("W KEY", (119,)),
+    "j": ("J KEY", (106,)),
+}
+
 # Colors
 WHITE = (255, 255, 255)
 BLACK = (0, 0, 0)
