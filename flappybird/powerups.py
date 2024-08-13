@@ -63,16 +63,34 @@ class PowerUp:
     def is_off_screen(self):
         return self.x + self.radius < 0
 
-    def draw(self, screen, font=None):
+    def draw(self, screen, font=None, high_contrast=False):
+        """Render colorblind-distinct geometric silhouettes for each pickup type."""
         if self.collected:
             return
         color = self.spec["color"]
         cx, cy = int(self.x), int(self.y)
-        pygame.draw.circle(screen, color, (cx, cy), self.radius)
-        pygame.draw.circle(screen, WHITE, (cx, cy), self.radius, 2)
+        r = self.radius
+        outline = (255, 255, 255) if not high_contrast else (0, 0, 0)
+
+        if self.kind == POWERUP_SHIELD:
+            pts = [
+                (cx + int(r * math.cos(a)), cy + int(r * math.sin(a)))
+                for a in (i * math.pi / 3.0 for i in range(6))
+            ]
+            pygame.draw.polygon(screen, color, pts)
+            pygame.draw.polygon(screen, outline, pts, 2)
+        elif self.kind == POWERUP_SLOWMO:
+            pts = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
+            pygame.draw.polygon(screen, color, pts)
+            pygame.draw.polygon(screen, outline, pts, 2)
+        else:
+            pts = [(cx, cy - r), (cx + r, cy + r - 2), (cx - r, cy + r - 2)]
+            pygame.draw.polygon(screen, color, pts)
+            pygame.draw.polygon(screen, outline, pts, 2)
+
         if font is not None:
-            glyph = font.render(self.spec["symbol"], True, (20, 25, 35))
-            rect = glyph.get_rect(center=(cx, cy))
+            glyph = font.render(self.spec["symbol"], True, (15, 20, 30))
+            rect = glyph.get_rect(center=(cx, cy + (2 if self.kind == POWERUP_MINI else 0)))
             screen.blit(glyph, rect)
 
 
@@ -130,9 +148,9 @@ class PowerUpManager:
 
         return collected_kinds
 
-    def draw_pickups(self, screen, font=None):
+    def draw_pickups(self, screen, font=None, high_contrast=False):
         for pickup in self.pickups:
-            pickup.draw(screen, font)
+            pickup.draw(screen, font, high_contrast=high_contrast)
 
     def draw_hud(self, screen, font, x=12, y=72):
         """Render active Shield badge and timed buff countdown bars."""

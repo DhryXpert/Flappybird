@@ -206,14 +206,14 @@ class Pipe:
             or hitbox.colliderect(self.bottom_cap_rect)
         )
 
-    def _draw_segment(self, screen, rect, is_cap=False):
+    def _draw_segment(self, screen, rect, is_cap=False, high_contrast=False):
         """Draw a single pipe body or cap with cylindrical shading and border."""
         if rect.height <= 0 or rect.width <= 0:
             return
         base_color = (74, 182, 56) if not is_cap else (84, 198, 64)
         highlight = (145, 226, 98)
         shadow = (38, 126, 28)
-        border = (24, 68, 18)
+        border = (255, 255, 255) if high_contrast else (24, 68, 18)
 
         pygame.draw.rect(screen, base_color, rect)
         # Cylindrical highlight band on left and shadow band on right
@@ -223,14 +223,14 @@ class Pipe:
         pygame.draw.rect(
             screen, shadow, (rect.right - sh_w - 2, rect.y, sh_w, rect.height)
         )
-        pygame.draw.rect(screen, border, rect, 2)
+        pygame.draw.rect(screen, border, rect, 3 if high_contrast else 2)
 
-    def draw(self, screen):
+    def draw(self, screen, high_contrast=False):
         """Render top and bottom pipe bodies and caps."""
-        self._draw_segment(screen, self.top_rect, is_cap=False)
-        self._draw_segment(screen, self.bottom_rect, is_cap=False)
-        self._draw_segment(screen, self.top_cap_rect, is_cap=True)
-        self._draw_segment(screen, self.bottom_cap_rect, is_cap=True)
+        self._draw_segment(screen, self.top_rect, is_cap=False, high_contrast=high_contrast)
+        self._draw_segment(screen, self.bottom_rect, is_cap=False, high_contrast=high_contrast)
+        self._draw_segment(screen, self.top_cap_rect, is_cap=True, high_contrast=high_contrast)
+        self._draw_segment(screen, self.bottom_cap_rect, is_cap=True, high_contrast=high_contrast)
 
     def is_off_screen(self):
         """Return True once the pipe cap has fully scrolled off the left edge."""

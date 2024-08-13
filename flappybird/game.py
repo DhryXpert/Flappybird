@@ -192,7 +192,7 @@ class Game:
         """Construct interactive Settings buttons."""
         bw, bh = 320, 40
         bx = WIDTH // 2 - bw // 2
-        start_y = 148
+        start_y = 118
         s = self.storage.data["settings"]
         sound_lbl = "Sound: MUTED" if self.audio.muted else "Sound: ON"
         vol_lbl = f"Volume: {int(round(self.audio.volume * 100))}%"
@@ -201,6 +201,7 @@ class Game:
         pr_lbl = f"Practice Mode (C): {'ON' if self.practice_mode else 'OFF'}"
         fk_id = s.get("flap_key", "all")
         fk_lbl = f"Flap Key: {FLAP_KEY_MAP.get(fk_id, FLAP_KEY_MAP['all'])[0]}"
+        hc_lbl = f"High Contrast (K): {'ON' if s.get('high_contrast', False) else 'OFF'}"
         return ButtonGroup(
             [
                 UIButton(
@@ -209,37 +210,42 @@ class Game:
                     lambda: self._settings_cycle_difficulty(),
                 ),
                 UIButton(
-                    (bx, start_y + 44, bw, bh),
+                    (bx, start_y + 42, bw, bh),
                     sound_lbl,
                     lambda: self._settings_toggle_mute(),
                 ),
                 UIButton(
-                    (bx, start_y + 88, bw, bh),
+                    (bx, start_y + 84, bw, bh),
                     vol_lbl,
                     lambda: self._settings_cycle_volume(),
                 ),
                 UIButton(
-                    (bx, start_y + 132, bw, bh),
+                    (bx, start_y + 126, bw, bh),
                     fx_lbl,
                     lambda: self._settings_toggle_bool("effects"),
                 ),
                 UIButton(
-                    (bx, start_y + 176, bw, bh),
+                    (bx, start_y + 168, bw, bh),
                     hb_lbl,
                     lambda: self._settings_toggle_bool("show_hitboxes"),
                 ),
                 UIButton(
-                    (bx, start_y + 220, bw, bh),
+                    (bx, start_y + 210, bw, bh),
                     pr_lbl,
                     lambda: self.toggle_practice_mode(),
                 ),
                 UIButton(
-                    (bx, start_y + 264, bw, bh),
+                    (bx, start_y + 252, bw, bh),
                     fk_lbl,
                     lambda: self.cycle_flap_key(),
                 ),
                 UIButton(
-                    (bx, start_y + 312, bw, bh),
+                    (bx, start_y + 294, bw, bh),
+                    hc_lbl,
+                    lambda: self._settings_toggle_bool("high_contrast"),
+                ),
+                UIButton(
+                    (bx, start_y + 340, bw, bh),
                     "Back to Menu",
                     lambda: self._open_state(MENU),
                     bg_color=(85, 58, 62),
@@ -725,11 +731,12 @@ class Game:
     def draw_game(self, surface=None):
         """Render pipes, bird, particles, and active HUD counters."""
         surface = surface or self.screen
+        hc = self.storage.data["settings"].get("high_contrast", False)
         for pipe in self.pipes:
-            pipe.draw(surface)
+            pipe.draw(surface, high_contrast=hc)
         for coin in self.coins:
             coin.draw(surface)
-        self.powerups.draw_pickups(surface, self.font_small)
+        self.powerups.draw_pickups(surface, self.font_small, high_contrast=hc)
 
         if self.storage.data["settings"].get("effects", True):
             self.particles.draw(surface)
@@ -867,7 +874,7 @@ class Game:
     def draw_settings(self, surface=None):
         """Render interactive Settings menu."""
         surface = surface or self.screen
-        self.draw_text(surface, self.font_large, "SETTINGS", WHITE, center=(WIDTH // 2, 92))
+        self.draw_text(surface, self.font_large, "SETTINGS", WHITE, center=(WIDTH // 2, 66))
         self.settings_buttons.draw(surface, self.font_small)
 
     def draw_stats(self, surface=None):
@@ -987,6 +994,8 @@ class Game:
                         self.settings_buttons = self._build_settings_buttons()
                 if event.key == pygame.K_h:
                     self._settings_toggle_bool("show_hitboxes")
+                if event.key == pygame.K_k:
+                    self._settings_toggle_bool("high_contrast")
                 if event.key == pygame.K_c and self.state in (MENU, SETTINGS):
                     self.toggle_practice_mode()
 
