@@ -13,6 +13,7 @@ from flappybird.achievements import (
     get_medal,
 )
 from flappybird.audio import SoundManager
+from flappybird.autopilot import AutopilotController
 from flappybird.background import CloudLayer, ParallaxSkyline, SkyCycle
 from flappybird.config import (
     BIRD_SKINS,
@@ -51,7 +52,14 @@ from flappybird.ui import ButtonGroup, UIButton
 class Game:
     """Main game state controller and Pygame render loop."""
 
-    def __init__(self, muted=None, difficulty=None, save_path=SAVE_DATA_FILE, seed=None):
+    def __init__(
+        self,
+        muted=None,
+        difficulty=None,
+        save_path=SAVE_DATA_FILE,
+        seed=None,
+        autopilot=False,
+    ):
         if not pygame.get_init():
             pygame.init()
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -65,6 +73,8 @@ class Game:
         self.seed = seed
         self.rng = random.Random(seed)
         self.practice_mode = False
+        self.autopilot = bool(autopilot)
+        self.autopilot_ai = AutopilotController()
         self.storage = SaveStorage(path=save_path)
         settings = self.storage.data["settings"]
         chosen_diff = difficulty or settings.get("difficulty", "normal")
@@ -407,6 +417,7 @@ class Game:
         self.score_pop_timer = 0.0
         self.invuln_timer = 0.0
         self.resume_countdown = 0.0
+        self.autopilot_ai.reset()
 
     def load_high_score(self):
         """Read saved high score for the active difficulty."""
@@ -433,7 +444,7 @@ class Game:
 
     def save_high_score(self):
         """Persist current progression, high score, and newly earned achievements."""
-        if self.practice_mode:
+        if self.practice_mode or self.autopilot:
             return
         self.is_new_record = self.storage.record_run(
             self.difficulty,
@@ -500,6 +511,8 @@ class Game:
             if self.resume_countdown > 0.0:
                 self.resume_countdown = max(0.0, self.resume_countdown - dt)
                 return
+            if self.autopilot and self.autopilot_ai.should_flap(self.bird, self.pipes, dt):
+                self.trigger_flap()
             self.bird.update(dt)
             self.particles.update(dt)
             self.score_pop_timer = max(0.0, self.score_pop_timer - dt)
@@ -784,6 +797,14 @@ class Game:
             self.draw_text(
                 surface, self.font_small, "PRACTICE", (140, 240, 175), topleft=(WIDTH - 120, 12)
             )
+        if self.autopilot:
+            self.draw_text(
+                surface,
+                self.font_small,
+                "AUTOPILOT (A)",
+                (72, 202, 248),
+                topleft=(WIDTH - 165, 38 if self.practice_mode else 12),
+            )
         if self.resume_countdown > 0.0:
             count_val = max(1, min(3, int(self.resume_countdown / 0.8) + 1))
             self.draw_text(
@@ -998,6 +1019,9 @@ class Game:
                     self._settings_toggle_bool("high_contrast")
                 if event.key == pygame.K_c and self.state in (MENU, SETTINGS):
                     self.toggle_practice_mode()
+                if event.key == pygame.K_a and self.state in (MENU, GET_READY, PLAYING):
+                    self.autopilot = not self.autopilot
+                    self.audio.play("click")
 
                 if self.state == MENU:
                     if event.key == pygame.K_UP:
