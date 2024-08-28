@@ -62,7 +62,7 @@ class Game:
     ):
         if not pygame.get_init():
             pygame.init()
-        self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
+        self.screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
         self.canvas = pygame.Surface((WIDTH, HEIGHT))
         pygame.display.set_caption("Flappy Bird")
         self.clock = pygame.time.Clock()
@@ -684,24 +684,53 @@ class Game:
                 target, self.font_medium, "Press ESC to return", WHITE, center=(WIDTH // 2, HEIGHT // 2)
             )
 
+        if self.flash_alpha > 0.0 and self.storage.data["settings"].get("effects", True):
+            flash = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+            flash.fill((255, 255, 255, int(self.flash_alpha)))
+            target.blit(flash, (0, 0))
+
+        if self.toasts:
+            self.toasts[0].draw(target, self.font_small, width=WIDTH)
+
         ox, oy = 0, 0
         if self.shake_timer > 0.0:
             mag = int(8 * (self.shake_timer / 0.25))
             if mag > 0:
                 ox = random.randint(-mag, mag)
                 oy = random.randint(-mag, mag)
+
+        win_w, win_h = self.screen.get_size()
+        vx, vy, vw, vh = self.get_viewport_rect(win_w, win_h)
         self.screen.fill((0, 0, 0))
-        self.screen.blit(target, (ox, oy))
-
-        if self.flash_alpha > 0.0 and self.storage.data["settings"].get("effects", True):
-            flash = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-            flash.fill((255, 255, 255, int(self.flash_alpha)))
-            self.screen.blit(flash, (0, 0))
-
-        if self.toasts:
-            self.toasts[0].draw(self.screen, self.font_small, width=WIDTH)
+        if (vw, vh) == (WIDTH, HEIGHT):
+            self.screen.blit(target, (vx + ox, vy + oy))
+        else:
+            scaled = pygame.transform.smoothscale(target, (vw, vh))
+            sx = int(ox * (vw / WIDTH))
+            sy = int(oy * (vh / HEIGHT))
+            self.screen.blit(scaled, (vx + sx, vy + sy))
 
         pygame.display.flip()
+
+    @staticmethod
+    def get_viewport_rect(win_w, win_h):
+        """Return aspect-preserving (x, y, w, h) viewport inside window dimensions."""
+        win_w = max(1, int(win_w))
+        win_h = max(1, int(win_h))
+        scale = min(win_w / WIDTH, win_h / HEIGHT)
+        vw = max(1, int(WIDTH * scale))
+        vh = max(1, int(HEIGHT * scale))
+        vx = (win_w - vw) // 2
+        vy = (win_h - vh) // 2
+        return vx, vy, vw, vh
+
+    def screen_to_canvas(self, pos):
+        """Map window mouse coordinates into virtual 800x600 canvas coordinates."""
+        win_w, win_h = self.screen.get_size()
+        vx, vy, vw, vh = self.get_viewport_rect(win_w, win_h)
+        cx = int((pos[0] - vx) * (WIDTH / vw))
+        cy = int((pos[1] - vy) * (HEIGHT / vh))
+        return cx, cy
 
     def draw_text(self, surface, font, text, color, center=None, topleft=None, scale=1.0):
         """Render crisp text with a dark drop shadow."""
@@ -970,28 +999,30 @@ class Game:
                 return False
 
             if event.type == pygame.MOUSEMOTION:
+                pos = self.screen_to_canvas(event.pos)
                 if self.state == MENU:
-                    self.menu_buttons.handle_mouse_move(event.pos)
+                    self.menu_buttons.handle_mouse_move(pos)
                 elif self.state == SKINS:
-                    self.skin_buttons.handle_mouse_move(event.pos)
+                    self.skin_buttons.handle_mouse_move(pos)
                 elif self.state == SETTINGS:
-                    self.settings_buttons.handle_mouse_move(event.pos)
+                    self.settings_buttons.handle_mouse_move(pos)
                 elif self.state == PAUSED:
-                    self.pause_buttons.handle_mouse_move(event.pos)
+                    self.pause_buttons.handle_mouse_move(pos)
                 elif self.state == STATS:
-                    self.stats_buttons.handle_mouse_move(event.pos)
+                    self.stats_buttons.handle_mouse_move(pos)
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                pos = self.screen_to_canvas(event.pos)
                 if self.state == MENU:
-                    self.menu_buttons.handle_click(event.pos)
+                    self.menu_buttons.handle_click(pos)
                 elif self.state == SKINS:
-                    self.skin_buttons.handle_click(event.pos)
+                    self.skin_buttons.handle_click(pos)
                 elif self.state == SETTINGS:
-                    self.settings_buttons.handle_click(event.pos)
+                    self.settings_buttons.handle_click(pos)
                 elif self.state == PAUSED:
-                    self.pause_buttons.handle_click(event.pos)
+                    self.pause_buttons.handle_click(pos)
                 elif self.state == STATS:
-                    self.stats_buttons.handle_click(event.pos)
+                    self.stats_buttons.handle_click(pos)
                 elif self.state == GET_READY:
                     self.state = PLAYING
                     self.trigger_flap()
