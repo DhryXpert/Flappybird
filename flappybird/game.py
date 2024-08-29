@@ -15,6 +15,7 @@ from flappybird.achievements import (
 from flappybird.audio import SoundManager
 from flappybird.autopilot import AutopilotController
 from flappybird.background import CloudLayer, ParallaxSkyline, SkyCycle
+from flappybird.cli import parse_args
 from flappybird.config import (
     BIRD_SKINS,
     DIFFICULTIES,
@@ -59,6 +60,9 @@ class Game:
         save_path=SAVE_DATA_FILE,
         seed=None,
         autopilot=False,
+        practice_mode=False,
+        fps=FPS,
+        skin=None,
     ):
         if not pygame.get_init():
             pygame.init()
@@ -66,16 +70,19 @@ class Game:
         self.canvas = pygame.Surface((WIDTH, HEIGHT))
         pygame.display.set_caption("Flappy Bird")
         self.clock = pygame.time.Clock()
+        self.target_fps = max(15, min(240, int(fps)))
         self.font_large = pygame.font.SysFont("Arial", 48, bold=True)
         self.font_medium = pygame.font.SysFont("Arial", 32)
         self.font_small = pygame.font.SysFont("Arial", 24)
 
         self.seed = seed
         self.rng = random.Random(seed)
-        self.practice_mode = False
+        self.practice_mode = bool(practice_mode)
         self.autopilot = bool(autopilot)
         self.autopilot_ai = AutopilotController()
         self.storage = SaveStorage(path=save_path)
+        if skin and skin in self.storage.data.get("unlocked_skins", []):
+            self.storage.data["selected_skin"] = skin
         settings = self.storage.data["settings"]
         chosen_diff = difficulty or settings.get("difficulty", "normal")
         self.difficulty = chosen_diff if chosen_diff in DIFFICULTIES else "normal"
@@ -1123,7 +1130,7 @@ class Game:
         """Run the main game loop until the player quits."""
         running = True
         while running:
-            dt = min(self.clock.tick(FPS) / 1000.0, MAX_DT)
+            dt = min(self.clock.tick(self.target_fps) / 1000.0, MAX_DT)
             running = self.handle_events()
             self.update(dt)
             self.draw()
@@ -1132,7 +1139,16 @@ class Game:
         sys.exit()
 
 
-def main():
-    """Entry point for launching the game."""
-    game = Game()
+def main(argv=None):
+    """Entry point for launching the game with CLI flags."""
+    args = parse_args(argv)
+    game = Game(
+        muted=True if args.mute else None,
+        difficulty=args.difficulty,
+        seed=args.seed,
+        autopilot=args.autopilot,
+        practice_mode=args.practice,
+        fps=args.fps,
+        skin=args.skin,
+    )
     game.run()
