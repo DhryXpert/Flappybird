@@ -16,6 +16,7 @@ from flappybird.audio import SoundManager
 from flappybird.autopilot import AutopilotController
 from flappybird.background import CloudLayer, ParallaxSkyline, SkyCycle
 from flappybird.cli import parse_args
+from flappybird.logging_utils import configure_logging, load_font
 from flappybird.config import (
     BIRD_SKINS,
     DIFFICULTIES,
@@ -71,9 +72,10 @@ class Game:
         pygame.display.set_caption("Flappy Bird")
         self.clock = pygame.time.Clock()
         self.target_fps = max(15, min(240, int(fps)))
-        self.font_large = pygame.font.SysFont("Arial", 48, bold=True)
-        self.font_medium = pygame.font.SysFont("Arial", 32)
-        self.font_small = pygame.font.SysFont("Arial", 24)
+        self.logger = configure_logging(debug=False)
+        self.font_large = load_font("Arial", 48, bold=True)
+        self.font_medium = load_font("Arial", 32)
+        self.font_small = load_font("Arial", 24)
 
         self.seed = seed
         self.rng = random.Random(seed)
@@ -1142,6 +1144,8 @@ class Game:
 def main(argv=None):
     """Entry point for launching the game with CLI flags."""
     args = parse_args(argv)
+    logger = configure_logging(debug=args.debug)
+    logger.debug("Starting Flappybird with args=%s", vars(args))
     game = Game(
         muted=True if args.mute else None,
         difficulty=args.difficulty,
@@ -1151,4 +1155,5 @@ def main(argv=None):
         fps=args.fps,
         skin=args.skin,
     )
+    game.logger = logger
     game.run()

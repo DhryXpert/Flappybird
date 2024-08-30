@@ -52,6 +52,11 @@ def build_parser():
         help="Target frame-rate cap (default: 60).",
     )
     parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Enable verbose debug logging.",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
