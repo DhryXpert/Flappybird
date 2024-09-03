@@ -81,6 +81,8 @@ class Game:
         self.rng = random.Random(seed)
         self.practice_mode = bool(practice_mode)
         self.autopilot = bool(autopilot)
+        self.show_telemetry = False
+        self.last_dt = 1.0 / FPS
         self.autopilot_ai = AutopilotController()
         self.storage = SaveStorage(path=save_path)
         if skin and skin in self.storage.data.get("unlocked_skins", []):
@@ -489,6 +491,7 @@ class Game:
 
     def update(self, dt=1.0 / FPS):
         """Advance gameplay physics, pipe scrolling, score, and collisions."""
+        self.last_dt = dt
         if self.state == MENU:
             self.sky.update(dt)
             self.clouds.update(dt, 1.0)
@@ -701,6 +704,9 @@ class Game:
         if self.toasts:
             self.toasts[0].draw(target, self.font_small, width=WIDTH)
 
+        if self.show_telemetry:
+            self.draw_telemetry(target)
+
         ox, oy = 0, 0
         if self.shake_timer > 0.0:
             mag = int(8 * (self.shake_timer / 0.25))
@@ -740,6 +746,22 @@ class Game:
         cx = int((pos[0] - vx) * (WIDTH / vw))
         cy = int((pos[1] - vy) * (HEIGHT / vh))
         return cx, cy
+
+    def draw_telemetry(self, surface):
+        """Render developer performance & entity telemetry overlay (F3)."""
+        fps = self.clock.get_fps()
+        lines = [
+            f"FPS: {fps:5.1f}  dt: {self.last_dt * 1000:4.1f}ms",
+            f"Bird: ({self.bird.x:.0f}, {self.bird.y:.0f}) vy={self.bird.velocity:+.2f}",
+            f"Entities: pipes={len(self.pipes)} coins={len(self.coins)} pt={len(self.particles.particles)}",
+        ]
+        box = pygame.Rect(WIDTH - 315, PLAYABLE_HEIGHT - 84, 305, 76)
+        panel = pygame.Surface((box.width, box.height), pygame.SRCALPHA)
+        panel.fill((14, 18, 28, 175))
+        surface.blit(panel, box.topleft)
+        for i, line in enumerate(lines):
+            txt = self.font_small.render(line, True, (150, 240, 170))
+            surface.blit(txt, (box.x + 8, box.y + 4 + i * 22))
 
     def draw_text(self, surface, font, text, color, center=None, topleft=None, scale=1.0):
         """Render crisp text with a dark drop shadow."""
@@ -1057,6 +1079,8 @@ class Game:
                     self._settings_toggle_bool("show_hitboxes")
                 if event.key == pygame.K_k:
                     self._settings_toggle_bool("high_contrast")
+                if event.key == pygame.K_F3:
+                    self.show_telemetry = not self.show_telemetry
                 if event.key == pygame.K_c and self.state in (MENU, SETTINGS):
                     self.toggle_practice_mode()
                 if event.key == pygame.K_a and self.state in (MENU, GET_READY, PLAYING):
