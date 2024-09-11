@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flappybird-arcade"
+version = "1.1.0"
+description = "Classic Flappy Bird arcade game enhanced with skins, power-ups, achievements, and autopilot."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "DhryXpert", email = "dhairyakhatri83@gmail.com" },
+]
+dependencies = [
+    "pygame-ce>=2.4.0",
+]
+
+[project.scripts]
+flappybird = "flappybird.game:main"
+
+[tool.setuptools.packages.find]
+include = ["flappybird*"]
