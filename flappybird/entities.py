@@ -28,13 +28,13 @@ class Bird:
 
     def __init__(
         self,
-        x,
-        y,
-        size=BIRD_SIZE,
-        gravity=GRAVITY,
-        flap_strength=FLAP_STRENGTH,
-        skin_id="classic",
-    ):
+        x: float,
+        y: float,
+        size: int = BIRD_SIZE,
+        gravity: float = GRAVITY,
+        flap_strength: float = FLAP_STRENGTH,
+        skin_id: str = "classic",
+    ) -> None:
         self.x = float(x)
         self.y = float(y)
         self.base_size = size
@@ -53,12 +53,12 @@ class Bird:
         self.hover_phase = 0.0
 
     @property
-    def hitbox(self):
+    def hitbox(self) -> pygame.Rect:
         """Forgiving hitbox inset slightly inside the circular bird sprite."""
         inset = max(2, self.size // 4)
         return self.rect.inflate(-inset, -inset)
 
-    def set_scale(self, factor=1.0):
+    def set_scale(self, factor: float = 1.0) -> None:
         """Resize bird sprite and rect around current position (for Mini power-up)."""
         new_size = max(12, int(self.base_size * factor))
         if new_size != self.size:
@@ -66,7 +66,7 @@ class Bird:
             self.rect.width = new_size
             self.rect.height = new_size
 
-    def hover(self, dt=1.0 / FPS):
+    def hover(self, dt: float = 1.0 / FPS) -> None:
         """Bob gently in place during the Get Ready state."""
         scale = dt * FPS
         self.hover_phase += dt * 4.2
@@ -77,7 +77,7 @@ class Bird:
         self.animation_frame += self.animation_speed * scale
         self.blink_timer = (self.blink_timer + dt) % 3.2
 
-    def update(self, dt=1.0 / FPS):
+    def update(self, dt: float = 1.0 / FPS) -> None:
         """Advance bird physics and wing animation by dt seconds."""
         scale = dt * FPS
         self.velocity += self.gravity * scale
@@ -90,11 +90,11 @@ class Bird:
         self.animation_frame += self.animation_speed * scale
         self.blink_timer = (self.blink_timer + dt) % 3.2
 
-    def flap(self):
+    def flap(self) -> None:
         """Apply upward impulse."""
         self.velocity = self.flap_strength
 
-    def draw(self, screen):
+    def draw(self, screen: pygame.Surface) -> None:
         """Render the rotated bird sprite with active skin palette and blinking eye."""
         s = self.size
         pad = 6
@@ -151,7 +151,14 @@ class Bird:
 class Pipe:
     """Obstacle pair consisting of top and bottom pipe segments with caps."""
 
-    def __init__(self, x, height, gap=PIPE_GAP, base_speed=PIPE_SPEED, move_speed=0.0):
+    def __init__(
+        self,
+        x: float,
+        height: float,
+        gap: int = PIPE_GAP,
+        base_speed: float = PIPE_SPEED,
+        move_speed: float = 0.0,
+    ) -> None:
         self.x = float(x)
         self.height = float(height)
         self.gap = gap
@@ -172,7 +179,7 @@ class Pipe:
         )
         self.passed = False
 
-    def update(self, speed_multiplier=1.0, dt=1.0 / FPS):
+    def update(self, speed_multiplier: float = 1.0, dt: float = 1.0 / FPS) -> None:
         """Scroll pipe leftward by speed * dt and apply vertical oscillation."""
         scale = dt * FPS
         self.x -= self.base_speed * speed_multiplier * scale
@@ -197,7 +204,7 @@ class Pipe:
         self.bottom_cap_rect.x = ix - 10
         self.bottom_cap_rect.y = ih + self.gap
 
-    def collides_with(self, hitbox):
+    def collides_with(self, hitbox: pygame.Rect) -> bool:
         """Return True if the given rect overlaps either pipe body or cap."""
         return (
             hitbox.colliderect(self.top_rect)
@@ -206,7 +213,13 @@ class Pipe:
             or hitbox.colliderect(self.bottom_cap_rect)
         )
 
-    def _draw_segment(self, screen, rect, is_cap=False, high_contrast=False):
+    def _draw_segment(
+        self,
+        screen: pygame.Surface,
+        rect: pygame.Rect,
+        is_cap: bool = False,
+        high_contrast: bool = False,
+    ) -> None:
         """Draw a single pipe body or cap with cylindrical shading and border."""
         if rect.height <= 0 or rect.width <= 0:
             return
@@ -225,14 +238,14 @@ class Pipe:
         )
         pygame.draw.rect(screen, border, rect, 3 if high_contrast else 2)
 
-    def draw(self, screen, high_contrast=False):
+    def draw(self, screen: pygame.Surface, high_contrast: bool = False) -> None:
         """Render top and bottom pipe bodies and caps."""
         self._draw_segment(screen, self.top_rect, is_cap=False, high_contrast=high_contrast)
         self._draw_segment(screen, self.bottom_rect, is_cap=False, high_contrast=high_contrast)
         self._draw_segment(screen, self.top_cap_rect, is_cap=True, high_contrast=high_contrast)
         self._draw_segment(screen, self.bottom_cap_rect, is_cap=True, high_contrast=high_contrast)
 
-    def is_off_screen(self):
+    def is_off_screen(self) -> bool:
         """Return True once the pipe cap has fully scrolled off the left edge."""
         return self.x + PIPE_CAP_WIDTH - 10 < 0
 
@@ -240,18 +253,18 @@ class Pipe:
 class Ground:
     """Scrolling grass and soil floor synced with pipe speed."""
 
-    def __init__(self, y=PLAYABLE_HEIGHT, height=GROUND_HEIGHT, tile_width=40):
+    def __init__(self, y: int = PLAYABLE_HEIGHT, height: int = GROUND_HEIGHT, tile_width: int = 40) -> None:
         self.y = y
         self.height = height
         self.tile_width = tile_width
         self.offset = 0.0
 
-    def update(self, speed_multiplier=1.0, dt=1.0 / FPS):
+    def update(self, speed_multiplier: float = 1.0, dt: float = 1.0 / FPS) -> None:
         """Scroll floor stripes leftward at pipe velocity."""
         scale = dt * FPS
         self.offset = (self.offset + PIPE_SPEED * speed_multiplier * scale) % self.tile_width
 
-    def draw(self, screen):
+    def draw(self, screen: pygame.Surface) -> None:
         """Draw soil base, scrolling grass trim, and angled chevron stripes."""
         pygame.draw.rect(screen, (222, 216, 149), (0, self.y, WIDTH, self.height))
         pygame.draw.rect(screen, (115, 191, 46), (0, self.y, WIDTH, 14))
@@ -268,7 +281,7 @@ class Ground:
 class Coin:
     """Spinning gold coin placed inside pipe gaps for bonus points."""
 
-    def __init__(self, x, y, radius=11, base_speed=PIPE_SPEED):
+    def __init__(self, x: float, y: float, radius: int = 11, base_speed: float = PIPE_SPEED) -> None:
         self.x = float(x)
         self.y = float(y)
         self.radius = radius
@@ -277,7 +290,7 @@ class Coin:
         self.collected = False
         self.rect = pygame.Rect(int(x - radius), int(y - radius), radius * 2, radius * 2)
 
-    def update(self, speed_multiplier=1.0, dt=1.0 / FPS):
+    def update(self, speed_multiplier: float = 1.0, dt: float = 1.0 / FPS) -> None:
         """Scroll leftward with pipes and advance spin animation."""
         scale = dt * FPS
         self.x -= self.base_speed * speed_multiplier * scale
@@ -285,10 +298,10 @@ class Coin:
         self.rect.x = int(self.x - self.radius)
         self.rect.y = int(self.y - self.radius)
 
-    def is_off_screen(self):
+    def is_off_screen(self) -> bool:
         return self.x + self.radius < 0
 
-    def draw(self, screen):
+    def draw(self, screen: pygame.Surface) -> None:
         if self.collected:
             return
         width_scale = max(0.28, abs(math.cos(self.spin_phase)))

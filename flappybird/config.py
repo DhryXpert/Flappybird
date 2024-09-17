@@ -1,12 +1,16 @@
 """Game constants, dimensions, physics, and color definitions."""
 
+from typing import Dict, Tuple
+
+ColorRGB = Tuple[int, int, int]
+
 # Window & Loop
-WIDTH = 800
-HEIGHT = 600
-GROUND_HEIGHT = 64
-PLAYABLE_HEIGHT = HEIGHT - GROUND_HEIGHT
-FPS = 60
-MAX_DT = 0.05
+WIDTH: int = 800
+HEIGHT: int = 600
+GROUND_HEIGHT: int = 64
+PLAYABLE_HEIGHT: int = HEIGHT - GROUND_HEIGHT
+FPS: int = 60
+MAX_DT: float = 0.05
 
 # Physics & Obstacles
 GRAVITY = 0.6

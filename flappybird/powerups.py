@@ -2,6 +2,7 @@
 
 import math
 import random
+from typing import Any, Dict, List, Optional
 
 import pygame
 
@@ -36,7 +37,14 @@ POWERUP_DEFS = {
 class PowerUp:
     """Collectible floating power-up orb."""
 
-    def __init__(self, x, y, kind=POWERUP_SHIELD, radius=14, base_speed=PIPE_SPEED):
+    def __init__(
+        self,
+        x: float,
+        y: float,
+        kind: str = POWERUP_SHIELD,
+        radius: int = 14,
+        base_speed: float = PIPE_SPEED,
+    ) -> None:
         self.x = float(x)
         self.y = float(y)
         self.base_y = float(y)
@@ -48,10 +56,10 @@ class PowerUp:
         self.rect = pygame.Rect(int(x - radius), int(y - radius), radius * 2, radius * 2)
 
     @property
-    def spec(self):
+    def spec(self) -> Dict[str, Any]:
         return POWERUP_DEFS[self.kind]
 
-    def update(self, speed_multiplier=1.0, dt=1.0 / FPS):
+    def update(self, speed_multiplier: float = 1.0, dt: float = 1.0 / FPS) -> None:
         """Move leftward and bob vertically."""
         scale = dt * FPS
         self.x -= self.base_speed * speed_multiplier * scale
@@ -60,10 +68,15 @@ class PowerUp:
         self.rect.x = int(self.x - self.radius)
         self.rect.y = int(self.y - self.radius)
 
-    def is_off_screen(self):
+    def is_off_screen(self) -> bool:
         return self.x + self.radius < 0
 
-    def draw(self, screen, font=None, high_contrast=False):
+    def draw(
+        self,
+        screen: pygame.Surface,
+        font: Optional[pygame.font.Font] = None,
+        high_contrast: bool = False,
+    ) -> None:
         """Render colorblind-distinct geometric silhouettes for each pickup type."""
         if self.collected:
             return
@@ -97,36 +110,43 @@ class PowerUp:
 class PowerUpManager:
     """Tracks spawned pickups and active timed buffs."""
 
-    def __init__(self):
-        self.pickups = []
-        self.has_shield = False
-        self.timers = {}  # kind -> remaining seconds
+    def __init__(self) -> None:
+        self.pickups: List[PowerUp] = []
+        self.has_shield: bool = False
+        self.timers: Dict[str, float] = {}  # kind -> remaining seconds
 
-    def reset(self):
+    def reset(self) -> None:
         self.pickups.clear()
         self.has_shield = False
         self.timers.clear()
 
-    def maybe_spawn(self, x, y, base_speed=PIPE_SPEED, chance=0.18, rng=None):
+    def maybe_spawn(
+        self,
+        x: float,
+        y: float,
+        base_speed: float = PIPE_SPEED,
+        chance: float = 0.18,
+        rng: Optional[random.Random] = None,
+    ) -> None:
         """Occasionally spawn a random power-up at the given coordinates."""
         rand = rng or random
         if rand.random() < chance:
             kind = rand.choice(list(POWERUP_DEFS.keys()))
             self.pickups.append(PowerUp(x, y, kind=kind, base_speed=base_speed))
 
-    def activate(self, kind):
+    def activate(self, kind: str) -> None:
         """Activate the specified power-up effect."""
         if kind == POWERUP_SHIELD:
             self.has_shield = True
         else:
             self.timers[kind] = POWERUP_DEFS[kind]["duration"]
 
-    def is_active(self, kind):
+    def is_active(self, kind: str) -> bool:
         if kind == POWERUP_SHIELD:
             return self.has_shield
         return self.timers.get(kind, 0.0) > 0.0
 
-    def update(self, speed_multiplier, dt, hitbox):
+    def update(self, speed_multiplier: float, dt: float, hitbox: pygame.Rect) -> List[PowerUp]:
         """Update floating pickups, check collection, and tick down active timers."""
         collected_kinds = []
         for pickup in self.pickups[:]:
@@ -148,11 +168,16 @@ class PowerUpManager:
 
         return collected_kinds
 
-    def draw_pickups(self, screen, font=None, high_contrast=False):
+    def draw_pickups(
+        self,
+        screen: pygame.Surface,
+        font: Optional[pygame.font.Font] = None,
+        high_contrast: bool = False,
+    ) -> None:
         for pickup in self.pickups:
             pickup.draw(screen, font, high_contrast=high_contrast)
 
-    def draw_hud(self, screen, font, x=12, y=72):
+    def draw_hud(self, screen: pygame.Surface, font: pygame.font.Font, x: int = 12, y: int = 72) -> None:
         """Render active Shield badge and timed buff countdown bars."""
         cy = y
         if self.has_shield:

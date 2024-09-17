@@ -3,10 +3,11 @@
 import copy
 import json
 import os
+from typing import Any, Dict, Tuple
 
 from flappybird.config import BIRD_SKINS, HIGH_SCORE_FILE, SAVE_DATA_FILE
 
-DEFAULT_DATA = {
+DEFAULT_DATA: Dict[str, Any] = {
     "high_scores": {"easy": 0, "normal": 0, "hard": 0},
     "coins": 0,
     "unlocked_skins": ["classic"],
@@ -34,12 +35,12 @@ DEFAULT_DATA = {
 class SaveStorage:
     """Loads, migrates, updates, and persists player progression as JSON."""
 
-    def __init__(self, path=SAVE_DATA_FILE, legacy_path=HIGH_SCORE_FILE):
+    def __init__(self, path: str = SAVE_DATA_FILE, legacy_path: str = HIGH_SCORE_FILE) -> None:
         self.path = path
         self.legacy_path = legacy_path
-        self.data = self.load()
+        self.data: Dict[str, Any] = self.load()
 
-    def _deep_merge(self, base, override):
+    def _deep_merge(self, base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
         merged = copy.deepcopy(base)
         for key, value in override.items():
             if isinstance(value, dict) and isinstance(merged.get(key), dict):
@@ -48,7 +49,7 @@ class SaveStorage:
                 merged[key] = value
         return merged
 
-    def load(self):
+    def load(self) -> Dict[str, Any]:
         """Load JSON data, migrating legacy high_score.txt if needed."""
         data = copy.deepcopy(DEFAULT_DATA)
         if os.path.exists(self.path):
@@ -68,7 +69,7 @@ class SaveStorage:
                 pass
         return data
 
-    def save(self):
+    def save(self) -> None:
         """Write current progression dictionary to disk."""
         try:
             parent = os.path.dirname(self.path)
@@ -79,10 +80,17 @@ class SaveStorage:
         except OSError:
             pass
 
-    def get_high_score(self, difficulty="normal"):
+    def get_high_score(self, difficulty: str = "normal") -> int:
         return int(self.data["high_scores"].get(difficulty, 0))
 
-    def record_run(self, difficulty, score, pipes_passed, coins_earned, shields_used=0):
+    def record_run(
+        self,
+        difficulty: str,
+        score: int,
+        pipes_passed: int,
+        coins_earned: int,
+        shields_used: int = 0,
+    ) -> bool:
         """Update per-mode high score and cumulative statistics, returning True on new record."""
         prev_best = self.get_high_score(difficulty)
         is_new_record = score > prev_best
@@ -100,7 +108,7 @@ class SaveStorage:
         self.save()
         return is_new_record
 
-    def unlock_or_select_skin(self, skin_id):
+    def unlock_or_select_skin(self, skin_id: str) -> Tuple[bool, str]:
         """Select skin if unlocked, or spend coins to unlock and select it."""
         if skin_id not in BIRD_SKINS:
             return False, "Unknown skin"
