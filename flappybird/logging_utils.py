@@ -5,8 +5,8 @@ import logging
 import pygame
 
 
-def configure_logging(debug=False):
-    """Configure application logger at DEBUG or INFO level."""
+def configure_logging(debug: bool = False) -> logging.Logger:
+    """Configure application logger at DEBUG or WARNING level."""
     level = logging.DEBUG if debug else logging.WARNING
     logging.basicConfig(
         level=level,
@@ -15,7 +15,7 @@ def configure_logging(debug=False):
     return logging.getLogger("flappybird")
 
 
-def load_font(name, size, bold=False):
+def load_font(name: str, size: int, bold: bool = False) -> pygame.font.Font:
     """Load system font with graceful fallback to Pygame's built-in font."""
     try:
         font = pygame.font.SysFont(name, size, bold=bold)

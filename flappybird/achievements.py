@@ -1,8 +1,10 @@
 """Medal tiers and achievement progression tracking."""
 
+from typing import Any, Dict, List, Optional, Tuple
+
 import pygame
 
-MEDALS = [
+MEDALS: List[Dict[str, Any]] = [
     {"id": "platinum", "name": "Platinum", "min_score": 100, "color": (210, 238, 255), "rim": (130, 195, 235)},
     {"id": "gold", "name": "Gold", "min_score": 50, "color": (255, 212, 54), "rim": (195, 145, 15)},
     {"id": "silver", "name": "Silver", "min_score": 25, "color": (212, 218, 226), "rim": (135, 145, 158)},
@@ -10,7 +12,7 @@ MEDALS = [
 ]
 
 
-def get_medal(score):
+def get_medal(score: int) -> Optional[Dict[str, Any]]:
     """Return the highest earned medal dict for the given score, or None."""
     for medal in MEDALS:
         if score >= medal["min_score"]:
@@ -18,7 +20,12 @@ def get_medal(score):
     return None
 
 
-def draw_medal(surface, medal, center, font):
+def draw_medal(
+    surface: pygame.Surface,
+    medal: Optional[Dict[str, Any]],
+    center: Tuple[int, int],
+    font: pygame.font.Font,
+) -> None:
     """Render a circular medal badge with ribbon and initial."""
     cx, cy = center
     if medal is None:
@@ -82,7 +89,9 @@ ACHIEVEMENTS = [
 ]
 
 
-def evaluate_achievements(storage_data, run_summary):
+def evaluate_achievements(
+    storage_data: Dict[str, Any], run_summary: Dict[str, Any]
+) -> List[Dict[str, Any]]:
     """Unlock any newly met achievements on storage_data and return their defs."""
     unlocked = storage_data.setdefault("achievements", [])
     newly_unlocked = []
@@ -98,20 +107,20 @@ def evaluate_achievements(storage_data, run_summary):
 class AchievementToast:
     """Slide-in banner displaying a newly unlocked achievement."""
 
-    def __init__(self, title, desc, duration=3.0):
+    def __init__(self, title: str, desc: str, duration: float = 3.0) -> None:
         self.title = title
         self.desc = desc
         self.duration = duration
         self.age = 0.0
 
     @property
-    def alive(self):
+    def alive(self) -> bool:
         return self.age < self.duration
 
-    def update(self, dt):
+    def update(self, dt: float) -> None:
         self.age += dt
 
-    def draw(self, surface, font_small, width=800):
+    def draw(self, surface: pygame.Surface, font_small: pygame.font.Font, width: int = 800) -> None:
         if not self.alive:
             return
         # Slide in for first 0.25s, hold, slide out for last 0.25s

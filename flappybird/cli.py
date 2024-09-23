@@ -1,12 +1,13 @@
 """Command-line argument parsing for Flappy Bird."""
 
 import argparse
+from typing import Optional, Sequence
 
 from flappybird import __version__
 from flappybird.config import BIRD_SKINS, DIFFICULTIES, FPS
 
 
-def build_parser():
+def build_parser() -> argparse.ArgumentParser:
     """Create and return the CLI ArgumentParser."""
     parser = argparse.ArgumentParser(
         prog="Flappybird",
@@ -64,6 +65,6 @@ def build_parser():
     return parser
 
 
-def parse_args(argv=None):
+def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     """Parse CLI arguments from argv (or sys.argv when None)."""
     return build_parser().parse_args(argv)

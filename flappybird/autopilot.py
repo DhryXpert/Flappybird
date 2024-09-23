@@ -1,19 +1,22 @@
 """Heuristic lookahead AI controller for Autopilot and Attract Mode."""
 
+from typing import Sequence, Tuple
+
 from flappybird.config import PIPE_CAP_WIDTH, PLAYABLE_HEIGHT
+from flappybird.entities import Bird, Pipe
 
 
 class AutopilotController:
     """Computes flap decisions using ballistic peak prediction to clear pipes."""
 
-    def __init__(self, cooldown_seconds=0.18):
+    def __init__(self, cooldown_seconds: float = 0.18) -> None:
         self.cooldown_seconds = cooldown_seconds
         self._cooldown = 0.0
 
-    def reset(self):
+    def reset(self) -> None:
         self._cooldown = 0.0
 
-    def next_target_y(self, bird, pipes):
+    def next_target_y(self, bird: Bird, pipes: Sequence[Pipe]) -> Tuple[float, float]:
         """Return safe lower-gap target Y and safe ceiling Y for the next pipe."""
         upcoming = [p for p in pipes if p.x + PIPE_CAP_WIDTH - 10 >= bird.x]
         if not upcoming:
@@ -23,7 +26,7 @@ class AutopilotController:
         ceiling_y = pipe.height + 18.0
         return target_y, ceiling_y
 
-    def should_flap(self, bird, pipes, dt):
+    def should_flap(self, bird: Bird, pipes: Sequence[Pipe], dt: float) -> bool:
         """Return True if the AI should flap on this frame."""
         self._cooldown = max(0.0, self._cooldown - dt)
         if self._cooldown > 0.0:

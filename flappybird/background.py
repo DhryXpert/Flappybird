@@ -2,13 +2,14 @@
 
 import math
 import random
+from typing import Dict, List, Tuple
 
 import pygame
 
-from flappybird.config import BLUE, FPS, PLAYABLE_HEIGHT, WHITE, WIDTH
+from flappybird.config import BLUE, FPS, PLAYABLE_HEIGHT, WHITE, WIDTH, ColorRGB
 
 
-def lerp_color(c1, c2, t):
+def lerp_color(c1: ColorRGB, c2: ColorRGB, t: float) -> ColorRGB:
     """Linearly interpolate between two RGB color tuples with t in [0, 1]."""
     t = max(0.0, min(1.0, t))
     return (
@@ -25,19 +26,19 @@ class SkyCycle:
     SUNSET_SKY = (242, 146, 102)
     NIGHT_SKY = (22, 30, 62)
 
-    def __init__(self, seed=42):
+    def __init__(self, seed: int = 42) -> None:
         rng = random.Random(seed)
-        self.stars = [
+        self.stars: List[Tuple[int, int, float]] = [
             (rng.randint(15, WIDTH - 15), rng.randint(15, PLAYABLE_HEIGHT // 2), rng.uniform(0.0, 6.28))
             for _ in range(36)
         ]
         self.time_elapsed = 0.0
 
-    def update(self, dt=1.0 / FPS):
+    def update(self, dt: float = 1.0 / FPS) -> None:
         """Advance star twinkle phase."""
         self.time_elapsed += dt
 
-    def get_sky_state(self, score):
+    def get_sky_state(self, score: int) -> Tuple[ColorRGB, float]:
         """Return (sky_rgb, night_alpha in 0..1) for the given score."""
         # Cycle every 30 points: 0-10 Day->Sunset, 10-20 Sunset->Night, 20-30 Night->Day
         phase = (score % 30) / 10.0
@@ -49,7 +50,7 @@ class SkyCycle:
         t = phase - 2.0
         return lerp_color(self.NIGHT_SKY, self.DAY_SKY, t), 1.0 - t
 
-    def draw(self, screen, score=0):
+    def draw(self, screen: pygame.Surface, score: int = 0) -> float:
         """Fill sky color and render stars + crescent moon during night phases."""
         sky_color, night_factor = self.get_sky_state(score)
         screen.fill(sky_color)
@@ -68,16 +69,16 @@ class SkyCycle:
 class CloudLayer:
     """Delta-time driven multi-depth cloud decoration that freezes on pause."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         # (x, y, radius_scale, speed_px_per_frame)
-        self.clouds = [
+        self.clouds: List[Dict[str, float]] = [
             {"x": 90.0, "y": 55, "scale": 0.9, "speed": 0.45},
             {"x": 310.0, "y": 95, "scale": 1.15, "speed": 0.65},
             {"x": 540.0, "y": 70, "scale": 0.8, "speed": 0.35},
             {"x": 730.0, "y": 120, "scale": 1.05, "speed": 0.55},
         ]
 
-    def update(self, dt=1.0 / FPS, speed_multiplier=1.0):
+    def update(self, dt: float = 1.0 / FPS, speed_multiplier: float = 1.0) -> None:
         """Advance cloud positions horizontally by dt."""
         scale = dt * FPS
         for cloud in self.clouds:
@@ -85,7 +86,7 @@ class CloudLayer:
             if cloud["x"] < -110:
                 cloud["x"] = WIDTH + 70
 
-    def draw(self, screen):
+    def draw(self, screen: pygame.Surface) -> None:
         """Render soft layered clouds."""
         for cloud in self.clouds:
             cx = int(cloud["x"])
@@ -102,7 +103,7 @@ class CloudLayer:
 class ParallaxSkyline:
     """Two-layer distant city skyline and rolling hills scrolling behind pipes."""
 
-    def __init__(self, ground_y=PLAYABLE_HEIGHT):
+    def __init__(self, ground_y: int = PLAYABLE_HEIGHT) -> None:
         self.ground_y = ground_y
         self.city_offset = 0.0
         self.hill_offset = 0.0
@@ -118,13 +119,13 @@ class ParallaxSkyline:
         ]
         self.pattern_width = 420
 
-    def update(self, dt=1.0 / FPS, speed_multiplier=1.0):
+    def update(self, dt: float = 1.0 / FPS, speed_multiplier: float = 1.0) -> None:
         """Advance distant silhouettes slowly for parallax depth."""
         scale = dt * FPS
         self.city_offset = (self.city_offset + 0.7 * speed_multiplier * scale) % self.pattern_width
         self.hill_offset = (self.hill_offset + 1.2 * speed_multiplier * scale) % 160
 
-    def draw(self, screen, night_factor=0.0):
+    def draw(self, screen: pygame.Surface, night_factor: float = 0.0) -> None:
         """Draw city silhouette followed by foreground hill curves."""
         city_color = lerp_color((165, 210, 222), (42, 54, 92), night_factor)
         hill_color = lerp_color((122, 196, 124), (48, 92, 68), night_factor)

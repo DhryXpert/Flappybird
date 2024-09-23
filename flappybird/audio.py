@@ -2,17 +2,18 @@
 
 import array
 import math
+from typing import Dict, Optional, Sequence
 
 import pygame
 
 
 def generate_pcm_samples(
-    frequency,
-    duration_ms,
-    sample_rate=22050,
-    amplitude=16000,
-    end_frequency=None,
-):
+    frequency: float,
+    duration_ms: int,
+    sample_rate: int = 22050,
+    amplitude: int = 16000,
+    end_frequency: Optional[float] = None,
+) -> array.array:
     """Generate stereo 16-bit PCM sine wave samples with smooth fade envelope."""
     samples = max(1, int(duration_ms * sample_rate / 1000))
     buf = array.array("h")
@@ -37,7 +38,12 @@ def generate_pcm_samples(
     return buf
 
 
-def generate_arpeggio_samples(notes, note_ms=75, sample_rate=22050, amplitude=13500):
+def generate_arpeggio_samples(
+    notes: Sequence[float],
+    note_ms: int = 75,
+    sample_rate: int = 22050,
+    amplitude: int = 13500,
+) -> array.array:
     """Concatenate multi-note PCM segments for fanfares and pickups."""
     combined = array.array("h")
     for freq in notes:
@@ -50,14 +56,14 @@ def generate_arpeggio_samples(notes, note_ms=75, sample_rate=22050, amplitude=13
 class SoundManager:
     """Synthesizes and plays game audio with mute and headless support."""
 
-    def __init__(self, muted=False, volume=0.7):
+    def __init__(self, muted: bool = False, volume: float = 0.7) -> None:
         self.muted = muted
         self.volume = max(0.0, min(1.0, volume))
-        self.mixer_available = self._init_mixer()
-        self.sounds = {}
+        self.mixer_available: bool = self._init_mixer()
+        self.sounds: Dict[str, Optional[pygame.mixer.Sound]] = {}
         self._load_defaults()
 
-    def _init_mixer(self):
+    def _init_mixer(self) -> bool:
         if pygame.mixer.get_init():
             return True
         try:
@@ -66,7 +72,7 @@ class SoundManager:
         except pygame.error:
             return False
 
-    def _load_defaults(self):
+    def _load_defaults(self) -> None:
         self.sounds["flap"] = self.synthesize(480, 90, end_frequency=780)
         self.sounds["score"] = self.synthesize(880, 120, end_frequency=1180)
         self.sounds["death"] = self.synthesize(320, 280, end_frequency=110)
@@ -76,7 +82,9 @@ class SoundManager:
         self.sounds["milestone"] = self.synthesize_arpeggio([523, 659, 784, 1047], note_ms=70)
         self.sounds["shield_break"] = self.synthesize(420, 160, end_frequency=180)
 
-    def synthesize(self, frequency, duration_ms, end_frequency=None):
+    def synthesize(
+        self, frequency: float, duration_ms: int, end_frequency: Optional[float] = None
+    ) -> Optional[pygame.mixer.Sound]:
         """Create a pygame Sound object or None when mixer is unavailable."""
         if not self.mixer_available or not pygame.mixer.get_init():
             return None
@@ -85,7 +93,9 @@ class SoundManager:
         sound.set_volume(self.volume)
         return sound
 
-    def synthesize_arpeggio(self, notes, note_ms=75):
+    def synthesize_arpeggio(
+        self, notes: Sequence[float], note_ms: int = 75
+    ) -> Optional[pygame.mixer.Sound]:
         """Create a multi-note pygame Sound object or None when mixer is unavailable."""
         if not self.mixer_available or not pygame.mixer.get_init():
             return None
@@ -94,19 +104,19 @@ class SoundManager:
         sound.set_volume(self.volume)
         return sound
 
-    def set_volume(self, volume):
+    def set_volume(self, volume: float) -> None:
         """Update playback volume in [0.0, 1.0]."""
         self.volume = max(0.0, min(1.0, volume))
         for sound in self.sounds.values():
             if sound is not None:
                 sound.set_volume(self.volume)
 
-    def toggle_mute(self):
+    def toggle_mute(self) -> bool:
         """Toggle muted state and return the new muted status."""
         self.muted = not self.muted
         return self.muted
 
-    def play(self, name):
+    def play(self, name: str) -> None:
         """Play a named sound effect if not muted and mixer is ready."""
         if self.muted:
             return
