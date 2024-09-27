@@ -69,6 +69,10 @@ class Game:
             pygame.init()
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
         self.canvas = pygame.Surface((WIDTH, HEIGHT))
+        self._flash_surface = pygame.Surface((WIDTH, HEIGHT))
+        self._flash_surface.fill((255, 255, 255))
+        self._dim_surface = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        self._dim_surface.fill((12, 16, 26, 130))
         pygame.display.set_caption("Flappy Bird")
         self.clock = pygame.time.Clock()
         self.target_fps = max(15, min(240, int(fps)))
@@ -697,9 +701,8 @@ class Game:
             )
 
         if self.flash_alpha > 0.0 and self.storage.data["settings"].get("effects", True):
-            flash = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-            flash.fill((255, 255, 255, int(self.flash_alpha)))
-            target.blit(flash, (0, 0))
+            self._flash_surface.set_alpha(int(self.flash_alpha))
+            target.blit(self._flash_surface, (0, 0))
 
         if self.toasts:
             self.toasts[0].draw(target, self.font_small, width=WIDTH)
@@ -1007,9 +1010,7 @@ class Game:
     def draw_paused(self, surface=None):
         """Render semi-transparent pause overlay with action buttons."""
         surface = surface or self.screen
-        dim = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-        dim.fill((12, 16, 26, 130))
-        surface.blit(dim, (0, 0))
+        surface.blit(self._dim_surface, (0, 0))
         self.draw_text(surface, self.font_large, "PAUSED", WHITE, center=(WIDTH // 2, 185))
         self.pause_buttons.draw(surface, self.font_small)
 

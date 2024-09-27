@@ -258,6 +258,21 @@ class Ground:
         self.height = height
         self.tile_width = tile_width
         self.offset = 0.0
+        self._surface = self._build_tile_surface()
+
+    def _build_tile_surface(self) -> pygame.Surface:
+        """Pre-render static repeating ground strip once to avoid per-frame polygons."""
+        surf = pygame.Surface((WIDTH + self.tile_width, self.height))
+        surf.fill((222, 216, 149))
+        pygame.draw.rect(surf, (115, 191, 46), (0, 0, WIDTH + self.tile_width, 14))
+        pygame.draw.line(surf, (85, 130, 30), (0, 0), (WIDTH + self.tile_width, 0), 2)
+        for x in range(0, WIDTH + self.tile_width * 2, self.tile_width):
+            pygame.draw.polygon(
+                surf,
+                (155, 215, 70),
+                [(x, 14), (x + 16, 14), (x + 8, 2), (x - 8, 2)],
+            )
+        return surf
 
     def update(self, speed_multiplier: float = 1.0, dt: float = 1.0 / FPS) -> None:
         """Scroll floor stripes leftward at pipe velocity."""
@@ -265,17 +280,8 @@ class Ground:
         self.offset = (self.offset + PIPE_SPEED * speed_multiplier * scale) % self.tile_width
 
     def draw(self, screen: pygame.Surface) -> None:
-        """Draw soil base, scrolling grass trim, and angled chevron stripes."""
-        pygame.draw.rect(screen, (222, 216, 149), (0, self.y, WIDTH, self.height))
-        pygame.draw.rect(screen, (115, 191, 46), (0, self.y, WIDTH, 14))
-        pygame.draw.line(screen, (85, 130, 30), (0, self.y), (WIDTH, self.y), 2)
-        for x in range(-self.tile_width, WIDTH + self.tile_width, self.tile_width):
-            sx = int(x - self.offset)
-            pygame.draw.polygon(
-                screen,
-                (155, 215, 70),
-                [(sx, self.y + 14), (sx + 16, self.y + 14), (sx + 8, self.y + 2), (sx - 8, self.y + 2)],
-            )
+        """Blit the pre-rendered ground strip shifted by scroll offset."""
+        screen.blit(self._surface, (-int(self.offset), self.y))
 
 
 class Coin:
