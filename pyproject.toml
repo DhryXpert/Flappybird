@@ -19,5 +19,14 @@ dependencies = [
 [project.scripts]
 flappybird = "flappybird.game:main"
 
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
 [tool.setuptools.packages.find]
 include = ["flappybird*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"
