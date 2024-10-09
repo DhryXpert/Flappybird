@@ -443,11 +443,13 @@ class Game:
         self.invuln_timer = invuln_secs
         self.shake_timer = 0.14
         if self.bird.hitbox.bottom >= PLAYABLE_HEIGHT:
-            self.bird.y = PLAYABLE_HEIGHT - self.bird.size - 8
+            self.bird.y = float(PLAYABLE_HEIGHT - self.bird.size - 8)
             self.bird.velocity = self.diff_cfg["flap_strength"] * 0.75
         elif self.bird.hitbox.top <= 0:
             self.bird.y = 8.0
             self.bird.velocity = 2.0
+        self.bird.rect.x = int(self.bird.x)
+        self.bird.rect.y = int(self.bird.y)
         self.particles.emit_burst(
             self.bird.x + self.bird.size // 2,
             self.bird.y + self.bird.size // 2,
@@ -495,6 +497,7 @@ class Game:
 
     def update(self, dt=1.0 / FPS):
         """Advance gameplay physics, pipe scrolling, score, and collisions."""
+        dt = max(0.0, min(MAX_DT, float(dt)))
         self.last_dt = dt
         if self.state == MENU:
             self.sky.update(dt)

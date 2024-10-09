@@ -12,6 +12,7 @@ from flappybird.config import (
     FPS,
     GRAVITY,
     GROUND_HEIGHT,
+    MAX_DT,
     PIPE_CAP_HEIGHT,
     PIPE_CAP_WIDTH,
     PIPE_GAP,
@@ -79,6 +80,7 @@ class Bird:
 
     def update(self, dt: float = 1.0 / FPS) -> None:
         """Advance bird physics and wing animation by dt seconds."""
+        dt = max(0.0, min(MAX_DT, dt))
         scale = dt * FPS
         self.velocity += self.gravity * scale
         self.y += self.velocity * scale
@@ -181,6 +183,7 @@ class Pipe:
 
     def update(self, speed_multiplier: float = 1.0, dt: float = 1.0 / FPS) -> None:
         """Scroll pipe leftward by speed * dt and apply vertical oscillation."""
+        dt = max(0.0, min(MAX_DT, dt))
         scale = dt * FPS
         self.x -= self.base_speed * speed_multiplier * scale
         if self.move_speed > 0.0:
