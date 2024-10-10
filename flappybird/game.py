@@ -916,14 +916,21 @@ class Game:
             self.font_medium,
             record_label,
             YELLOW,
-            topleft=(card.x + 150, card.y + 86),
+            topleft=(card.x + 150, card.y + 82),
         )
         self.draw_text(
             surface,
             self.font_small,
-            "Press R to restart or SPACE for menu",
+            f"Coins: +{self.run_coins}  ({self.diff_cfg['label']})",
+            (195, 225, 245),
+            topleft=(card.x + 150, card.y + 126),
+        )
+        self.draw_text(
+            surface,
+            self.font_small,
+            "Press R to restart  •  SPACE for menu",
             WHITE,
-            center=(WIDTH // 2, 420),
+            center=(WIDTH // 2, 418),
         )
 
     def draw_get_ready(self, surface=None):
@@ -943,24 +950,26 @@ class Game:
     def draw_skins(self, surface=None):
         """Render Skin Shop / Wardrobe overlay with live preview bird."""
         surface = surface or self.screen
-        self.draw_text(surface, self.font_large, "BIRD SKINS", WHITE, center=(WIDTH // 2, 62))
+        surface.blit(self._dim_surface, (0, 0))
+        self.draw_text(surface, self.font_large, "BIRD SKINS", WHITE, center=(WIDTH // 2, 56))
         self.draw_text(
             surface,
             self.font_small,
             f"Coins: {self.storage.data['coins']}",
             YELLOW,
-            center=(WIDTH // 2, 102),
+            center=(WIDTH // 2, 96),
         )
         self.preview_bird.draw(surface)
         self.skin_buttons.draw(surface, self.font_small)
         if self.skin_notice:
             self.draw_text(
-                surface, self.font_small, self.skin_notice, YELLOW, center=(WIDTH // 2, PLAYABLE_HEIGHT - 26)
+                surface, self.font_small, self.skin_notice, YELLOW, center=(WIDTH // 2, PLAYABLE_HEIGHT - 24)
             )
 
     def draw_settings(self, surface=None):
         """Render interactive Settings menu."""
         surface = surface or self.screen
+        surface.blit(self._dim_surface, (0, 0))
         self.draw_text(surface, self.font_large, "SETTINGS", WHITE, center=(WIDTH // 2, 66))
         self.settings_buttons.draw(surface, self.font_small)
 
