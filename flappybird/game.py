@@ -432,6 +432,7 @@ class Game:
         self.score_pop_timer = 0.0
         self.invuln_timer = 0.0
         self.resume_countdown = 0.0
+        self.game_over_timer = 0.0
         self.autopilot_ai.reset()
 
     def load_high_score(self):
@@ -628,6 +629,7 @@ class Game:
                 else:
                     self.bird.alive = False
                     self.state = GAME_OVER
+                    self.game_over_timer = 0.0
                     self.shake_timer = 0.25
                     self.flash_alpha = 190.0
                     self.particles.emit_burst(
@@ -641,6 +643,7 @@ class Game:
 
             self.frame_count += 1
         elif self.state == GAME_OVER:
+            self.game_over_timer = min(0.35, self.game_over_timer + dt)
             self.particles.update(dt)
             self.shake_timer = max(0.0, self.shake_timer - dt)
             self.flash_alpha = max(0.0, self.flash_alpha - dt * 520.0)
@@ -873,22 +876,26 @@ class Game:
             )
         if self.resume_countdown > 0.0:
             count_val = max(1, min(3, int(self.resume_countdown / 0.8) + 1))
+            frac = (self.resume_countdown % 0.8) / 0.8
             self.draw_text(
                 surface,
                 self.font_large,
                 str(count_val),
                 YELLOW,
                 center=(WIDTH // 2, HEIGHT // 2),
-                scale=1.35,
+                scale=1.1 + 0.45 * frac,
             )
 
     def draw_game_over(self, surface=None):
         """Render Game Over summary card, earned medal, and restart instructions."""
         surface = surface or self.screen
+        progress = min(1.0, self.game_over_timer / 0.35) if self.game_over_timer > 0 else 1.0
+        ease = 1.0 - (1.0 - progress) ** 2
+        slide_offset = int((1.0 - ease) * 55)
         self.draw_text(
             surface, self.font_large, "GAME OVER", RED, center=(WIDTH // 2, 145)
         )
-        card = pygame.Rect(WIDTH // 2 - 190, 195, 380, 175)
+        card = pygame.Rect(WIDTH // 2 - 190, 195 + slide_offset, 380, 175)
         pygame.draw.rect(surface, (34, 44, 62), card, border_radius=12)
         pygame.draw.rect(surface, (215, 225, 240), card, 2, border_radius=12)
 
