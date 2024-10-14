@@ -58,6 +58,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Enable verbose debug logging.",
     )
     parser.add_argument(
+        "--benchmark",
+        type=int,
+        nargs="?",
+        const=1200,
+        default=None,
+        metavar="FRAMES",
+        help="Run headless Autopilot simulation for N frames and print throughput stats.",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",

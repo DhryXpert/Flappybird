@@ -1,7 +1,10 @@
 """Main Flappy Bird game loop, state controller, and renderer."""
 
+import os
 import random
 import sys
+import tempfile
+import time
 
 import pygame
 
@@ -1172,6 +1175,28 @@ class Game:
 
         return True
 
+    def run_benchmark(self, frames=1200):
+        """Run deterministic headless simulation frames and return benchmark stats."""
+        self.autopilot = True
+        self.reset_game()
+        self.state = PLAYING
+        start = time.perf_counter()
+        dt = 1.0 / FPS
+        for _ in range(max(1, int(frames))):
+            if self.state == GAME_OVER:
+                self.reset_game()
+                self.state = PLAYING
+            self.update(dt)
+            self.draw()
+        elapsed = max(1e-6, time.perf_counter() - start)
+        return {
+            "frames": int(frames),
+            "elapsed_s": elapsed,
+            "fps": frames / elapsed,
+            "score": self.score,
+            "pipes_passed": self.pipes_passed,
+        }
+
     def run(self):
         """Run the main game loop until the player quits."""
         running = True
@@ -1190,6 +1215,24 @@ def main(argv=None):
     args = parse_args(argv)
     logger = configure_logging(debug=args.debug)
     logger.debug("Starting Flappybird with args=%s", vars(args))
+    if args.benchmark is not None:
+        os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+        os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Game(
+                muted=True,
+                difficulty=args.difficulty or "normal",
+                save_path=os.path.join(tmp, "bench_save.json"),
+                seed=42 if args.seed is None else args.seed,
+                autopilot=True,
+            )
+            stats = game.run_benchmark(args.benchmark)
+            pygame.quit()
+        print(
+            f"Benchmark: {stats['frames']} frames in {stats['elapsed_s']:.3f}s "
+            f"({stats['fps']:.1f} FPS) | score={stats['score']} pipes={stats['pipes_passed']}"
+        )
+        return
     game = Game(
         muted=True if args.mute else None,
         difficulty=args.difficulty,
