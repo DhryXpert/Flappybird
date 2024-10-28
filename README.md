@@ -1,75 +1,88 @@
 # Flappybird
 
-A minimal, classic-style Flappy Bird clone written in Python.
+A modular, arcade-style Flappy Bird clone built in Python and `pygame-ce` with delta-time physics, dynamic day/night skies, power-ups, unlockable bird skins, medals, achievements, and an optional lookahead AI autopilot.
 
 ---
 
-## 🚀 Overview
+## Features
 
-**Flappybird** is a simple 2D arcade game where the player controls a bird that must fly between pairs of pipes without colliding with them. The objective is to score as many points as possible by passing through gaps.
+- **Frame-Rate Independent Physics:** Clamped delta-time (`dt`) physics, forgiving circular hitbox padding, and accurate pipe-cap collisions.
+- **Difficulty Presets:** `Easy`, `Normal`, and `Hard` modes adjusting gravity, flap strength, pipe gap, speed, and progression curve.
+- **Dynamic World & Effects:** Scrolling ground floor, parallax skyline & clouds, smooth Day → Sunset → Night sky cycle with twinkling stars and moon, 3D-shaded pipes, particle bursts, floating score popups, impact flash, and screen shake.
+- **Coins & Power-ups:** Spinning Gold Coins (`+2` bonus points) plus **Shield** (absorbs one hit), **Slow-Mo**, and **Mini-Bird** pickups with colorblind-distinct shapes and HUD countdown bars.
+- **Progression & UI:** Interactive mouse/keyboard menus, Skin Shop (`Classic Yellow`, `Blue Jay`, `Crimson`, `Golden Eagle`, `Cyber Neon`), Settings screen, Lifetime Stats & Medals (`Bronze`, `Silver`, `Gold`, `Platinum`), achievement toast notifications, and automatic migration from legacy `high_score.txt` to `save_data.json`.
+- **Extra Modes & Tools:** Non-lethal Practice mode (`C`), deterministic seeded runs (`--seed`), Lookahead AI Autopilot (`A` / `--autopilot`), resizable aspect-preserving canvas, `F3` telemetry overlay, and pure-Python procedural audio (no `numpy` required).
 
-## ✨ Features
+---
 
-- Simple, responsive controls
-- Score tracking
-- Increasing difficulty over time
-- Lightweight and easy to read Python code
+## Requirements & Installation
 
-## 🛠️ Requirements
-
-- Python 3.8+
-- PyGame (or other specified game library if used)
-
-Install dependencies with:
+- Python `3.10+`
+- `pygame-ce>=2.4.0` (or compatible `pygame`)
 
 ```bash
-pip install pygame
+pip install -r requirements.txt
 ```
 
-## ▶️ Running the Game
+Or install in editable mode:
 
-1. Clone or download the repository.
-2. Ensure dependencies are installed.
-3. Run:
+```bash
+pip install -e .
+```
+
+---
+
+## Running the Game
 
 ```bash
 python Flappybird.py
 ```
 
-> The main entry point is `Flappybird.py`.
+### CLI Options
 
-## 🎮 Controls
+```text
+python Flappybird.py --difficulty hard --seed 2024
+python Flappybird.py --autopilot --mute
+python Flappybird.py --practice --fps 120
+python Flappybird.py --benchmark 1200
+```
 
-- **Space** or **Left Mouse Button**: Flap / jump
-- **Esc**: Quit
-
-## 🧠 How it works (brief)
-
-- The game loop updates physics (gravity + flap), moves obstacles (pipes) leftward, and checks for collisions.
-- Points are awarded when the bird successfully passes a pair of pipes.
-
-## 📁 Project Structure
-
-- `Flappybird.py` — Main game file / entry point
-- `Oldversion.py` — Previous or experimental version
-- `README.md` — This file
-
-## 🤝 Contributing
-
-Contributions are welcome. To contribute:
-
-1. Fork the repo
-2. Create a feature branch
-3. Open a pull request
-
-## 📄 License
-
-Specify your license here (e.g., MIT). If unsure, add a LICENSE file and reference it.
-
-## ✉️ Contact
-
-For questions or feedback, open an issue or contact the project owner.
+Supported flags: `--difficulty {easy,normal,hard}`, `--mute`, `--skin {classic,bluejay,crimson,golden,cyber}`, `--seed SEED`, `--autopilot`, `--practice`, `--fps FPS`, `--debug`, `--benchmark [FRAMES]`, `--version`.
 
 ---
 
-**Enjoy the game!** ✅
+## Controls
+
+- **Flap / Jump:** `Space`, `Up Arrow`, `W`, or `Left Mouse Button` (configurable in Settings)
+- **Menu Navigation:** `Up` / `Down` arrows + `Enter` / `Space` or Mouse click
+- **Pause / Resume:** `P` (with `3..2..1` unpause countdown)
+- **Restart (Game Over):** `R` (`Space` returns to Menu)
+- **Mute Audio:** `M`
+- **Toggle Practice Mode:** `C` (Menu / Settings)
+- **Toggle Autopilot:** `A` (Menu / Get Ready / Playing)
+- **Debug Overlays:** `H` (Hitboxes), `K` (High-Contrast outlines), `F3` (FPS & entity telemetry)
+- **Back / Quit:** `Esc`
+
+---
+
+## Project Structure
+
+- `Flappybird.py` — Main launcher / CLI entrypoint
+- `oldversion.py` — Original single-file prototype preserved for reference
+- `flappybird/` — Modular game package (`config.py`, `entities.py`, `powerups.py`, `background.py`, `particles.py`, `audio.py`, `storage.py`, `achievements.py`, `ui.py`, `autopilot.py`, `cli.py`, `logging_utils.py`, `game.py`)
+- `tests/` — Unit and headless integration test suite
+- `.github/workflows/ci.yml` — Automated CI checks
+
+---
+
+## Running Tests
+
+```bash
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy python -m unittest discover -s tests -v
+```
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
