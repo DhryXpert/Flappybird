@@ -4,7 +4,7 @@ import sys
 import os
 import math
 import numpy as np
-
+print("Hello")
 # Initialize Pygame
 pygame.init()
 pygame.mixer.init()
